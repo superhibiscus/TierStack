@@ -6,3 +6,8 @@ node_modules/
 .env.*
 *.log
 TierStack.html
+*.pem
+*.key
+*.dump
+*.sql.gz
+.DS_Store
