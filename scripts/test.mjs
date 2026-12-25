@@ -2,27 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync as file} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {api} from '../server/api.js'
-
-const files=new Map()
-const store={
- async read(id){return structuredClone(files.get(id))},
- async write(id,row,prev){
-  if(prev?.version!==files.get(id)?.version)return false
-  files.set(id,structuredClone(row))
-  return true
- },
- async remove(id){return files.delete(id)}
-}
-const serve=(url,options)=>api(new Request('https://app.test/'+url,options),store)
-function client(){
+function client(compress=true){
  const localStorage={getItem(k){return this[k]},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
- const code=['catalog','api'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  return runInNewContext(code+`
  function showSync(){}
- const location={href:'https://app.test/'}
- returnValue={emptyBoard,boardAPI,pushBoard,loadBoard,boardLink,savedBoards,storeBoard,persist,ranks,catalog,localSearch,byId,entry}
- `.replace('returnValue=','globalThis.returnValue='),{crypto,btoa,fetch:serve,localStorage,AbortSignal,setTimeout,clearTimeout})
+ const location={href:'https://app.test/?tracking=1#/private'}
+ globalThis.returnValue={emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,loadBoard,backupJSON,parseBackup,localStorage}
+ `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{})})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
  const c=client()
@@ -32,48 +19,70 @@ test('Русский и английский поиск, отдельные ре
   assert.ok(games.some(v=>v.year==='2023'))
  }
  for(const q of ['Portal 2','Super Mario Odyssey','Halo 5','The Last of Us Part II','зельда','гта 5','Ведьмак 3'])assert.ok(c.localSearch(q).length>0,q)
- assert.equal(c.catalog.length,c.byId.size)
+ assert.equal(c.allGames.length,c.byId.size)
+ assert.ok(c.allGames.length>1800)
+ assert.ok(c.localSearch('Warframe').some(g=>g.id==='230410'))
+ for(const g of c.allGames)assert.equal(c.cleanBoard({mode:'points',title:'Игры',items:[{id:g.id,rank:'1'}]}).items[0].id,g.id)
  for(const x of c.catalog)assert.equal(file('public/covers/'+x.id+'.webp').subarray(8,12).toString(),'WEBP')
 })
-for(const mode of ['ranks','points'])test('Личный список, ссылка, восстановление и удаление · '+mode,async()=>{
- const author=client(),friend=client(),restored=client()
+for(const mode of ['points','ranks'])test('Личный список, ссылка и перенос · '+mode,async()=>{
+ const author=client(),friend=client()
  const b=author.emptyBoard(mode)
- const levels=author.ranks(b)
- assert.equal(levels.length,mode==='ranks'?6:10)
- b.items=[{id:'620',rank:levels[0]},{id:'wsupermarioodyssey',rank:null}]
+ b.title='Во что поиграть? №1 🎮'
+ const rank=author.ranks(b)[0]
+ b.items=[{id:'620',rank},{id:'uabcdefghijk',name:'Своя игра',rank,year:'2014'},{id:'2050650',rank:null}]
+ assert.ok(author.persist(b))
+ assert.equal(author.savedBoards()[0].items.length,3)
+ const link=await author.boardLink(b)
+ assert.ok(link.startsWith('https://app.test/#/s1.'))
+ const shared=await friend.readLink(link.split('#/')[1])
+ assert.equal(shared.readonly,true)
+ assert.equal(shared.title,b.title)
+ assert.equal(shared.items.length,2)
+ assert.equal(shared.items[1].name,b.items[1].name)
+ assert.equal(shared.items[0].rank,rank)
+ assert.equal(friend.persist(shared),false)
+ assert.equal(friend.savedBoards().length,0)
+ const copy=friend.parseBackup(author.backupJSON(b))
+ assert.notEqual(copy.id,b.id)
+ assert.equal(copy.items[2].rank,null)
+ assert.equal(copy.items.length,3)
+ b.items[0].rank=author.ranks(b)[1]
  author.persist(b)
- assert.equal(author.savedBoards()[0].items.length,2)
- await author.pushBoard(b)
- assert.equal(b.version,1)
- await assert.rejects(friend.loadBoard(b.id),{status:404})
- const link=author.boardLink(b)
- assert.ok(!link.includes(b.key))
- await author.pushBoard(b,true)
- const guest=await friend.loadBoard(b.id)
- assert.equal(guest.readonly,true)
- assert.equal(guest.items.length,1)
- assert.equal((await author.loadBoard(b.id)).items.length,2)
- assert.equal((await restored.loadBoard(b.id,b.key)).readonly,false)
- await assert.rejects(restored.loadBoard(b.id,'q'.repeat(32)))
- await assert.rejects(friend.boardAPI(guest,'DELETE'),{status:403})
- await assert.rejects(friend.pushBoard(guest),{status:403})
- b.items[0].rank=levels[2]
- await author.pushBoard(b)
- assert.equal(author.boardLink(b),link)
- assert.equal((await friend.loadBoard(b.id)).items[0].rank,levels[2])
- const stale=restored.savedBoards()[0]
- await assert.rejects(restored.pushBoard(stale),{status:409})
- await author.boardAPI(b,'DELETE')
- await assert.rejects(friend.loadBoard(b.id),{status:404})
+ assert.equal(author.loadBoard(b.id).items[0].rank,b.items[0].rank)
+ assert.equal((await friend.readLink(link.split('#/')[1])).items[0].rank,rank)
+ author.localStorage.removeItem('ts:board:'+b.id)
+ assert.equal(author.loadBoard(b.id),null)
+ assert.equal((await friend.readLink(link.split('#/')[1])).items.length,2)
 })
-test('Сразу поделиться, неверный ранг и повтор одной игры',async()=>{
- const c=client(), b=c.emptyBoard('ranks')
- await c.pushBoard(b,true)
- assert.equal((await client().loadBoard(b.id)).readonly,true)
+test('Сжатие большого списка и совместимость без сжатия',async()=>{
+ for(const compress of [true,false]){
+   const c=client(compress),b=c.emptyBoard('ranks')
+   b.items=c.allGames.slice(0,compress?500:15).map(g=>({id:g.id,rank:'S'}))
+   const hash=(await c.boardLink(b)).split('#/')[1]
+   assert.equal(hash[3],compress?'z':'j')
+   const loaded=await c.readLink(hash)
+   assert.equal(loaded.items.length,b.items.length)
+   assert.ok(loaded.items.every((v,i)=>v.id===b.items[i].id))
+ }
+})
+test('Неверные ссылки, ранг, дубликаты и посторонние URL',async()=>{
+ const c=client(),b=c.emptyBoard('ranks')
  b.items=[{id:'620',rank:'F'},{id:'620',rank:'A'}]
- await assert.rejects(c.pushBoard(b),{status:400})
+ assert.throws(()=>c.backupJSON(b))
  b.items=[{id:'620',rank:'10'}]
- await assert.rejects(c.pushBoard(b),{status:400})
+ assert.throws(()=>c.backupJSON(b))
+ b.items=[{id:'x9NP1P1WFS0LB',rank:'A',name:'Halo',art:'https://example.org/x'}]
+ assert.ok(!c.backupJSON(b).includes('example.org'))
+ assert.throws(()=>c.parseBackup('{}'))
+ for(const s of ['bad','s1.jbad','s1.z9','s1.j'+'z'.repeat(16000)])await assert.rejects(c.readLink(s))
+})
+test('При недоступном хранилище можно скачать резервную копию',()=>{
+ const c=client(),b=c.emptyBoard('ranks')
+ c.localStorage.setItem=()=>{throw Error()}
+ assert.equal(c.persist(b),false)
+ assert.equal(b.diskError,true)
+ assert.equal(c.parseBackup(c.backupJSON(b)).title,b.title)
 })
 test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
  const stub={classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
@@ -82,7 +91,7 @@ test('Загрузка модулей, разные оценки и перета
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:{getItem(){return null},setItem(){}},
   assert,setTimeout,clearTimeout
  }
- const code=['catalog','api','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+`
  board=emptyBoard('points')
  drawBoard=()=>{}
@@ -165,13 +174,13 @@ test('Проверка расчётного контраста текста и �
  }
  t.diagnostic('Минимальный контраст текста для '+checks.length+' тестовых сочетаний — '+Math.min(...checks).toFixed(2)+':1')
 })
-test('Клавиатура и чтение формы восстановления',()=>{
+test('Клавиатура, импорт и добавление игр',()=>{
  const html=file('public/index.html','utf8')
  assert.match(html,/data-action="skip"/)
  assert.match(source,/label for="gameSearch"/)
- assert.match(source,/label for="code"/)
- assert.match(source,/role="alert" id="codeError"/)
- assert.match(source,/aria-describedby="codeHint codeError"/)
+ assert.match(source,/label for="gameName"/)
+ assert.match(source,/role="alert" id="importError"/)
+ assert.match(source,/aria-describedby="gameError"/)
  assert.match(source,/aria-pressed=/)
  assert.match(source,/aria-label="Скачать PNG"/)
 })
@@ -185,4 +194,18 @@ test('Финальная полка определяется местом отп
  assert.equal(land({x:57,y:30}).before,card)
  assert.equal(land({x:105,y:30}).before,undefined)
  assert.equal(land({x:57,y:-1}).zone,undefined)
+})
+
+test('Render публикует только статические файлы без окружения',()=>{
+ const yaml=file('render.yaml','utf8')
+ assert.match(yaml,/runtime: static/)
+ assert.match(yaml,/staticPublishPath: \.\/public/)
+ assert.doesNotMatch(yaml,/databases:|envVars:|startCommand:|DATABASE_URL/)
+ const html=file('public/index.html','utf8')
+ for(const match of html.matchAll(/(?:src|href)="([\w./-]+)"/g)){
+  assert.ok(file('public/'+match[1]).length>0)
+ }
+ for(const source of ['api','app','motion','export']){
+  assert.doesNotMatch(file('public/'+source+'.js','utf8'),/fetch\(['"]\/?api\/|\/api\/boards|DATABASE_URL/)
+ }
 })

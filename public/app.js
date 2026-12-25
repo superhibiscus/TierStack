@@ -13,13 +13,13 @@ const paths={
  search:'M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0Zm-2.2 5.3L21 21',
  check:'m4 12 5 5L20 6',down:'m6 9 6 6 6-6',
  share:'M8 9H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-9a2 2 0 0 0-2-2h-3M12 15V2m-5 5 5-5 5 5',
- save:'M6 19a4.5 4.5 0 0 1-.7-8.94 7 7 0 0 1 13.5-1.33A5.2 5.2 0 0 1 19 19M8 15l4 4 4-4M12 19V9',
+ save:'M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7 3v6h9V3M7 21v-8h10v8',
  png:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M3 16l5-5 5 5 3-3 5 5M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
  stack:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
  trash:'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7',
  copy:'M5 16H3V3h13v2M8 8h13v13H8z',
  pen:'m14 5 5 5m-16 11 5-1L21 7a2 2 0 0 0-4-4L4 16z',
- key:'M14 13a6 6 0 1 0-3-3l-8 8v3h4v-3h3v-2zM17 7h.01',
+ download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
  bookmark:'M6 3h12v18l-6-4-6 4z',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
  more:'M5 12h.2M12 12h.2M19 12h.2'
@@ -77,7 +77,7 @@ function intro(help=false){
  const steps=[
    ['search','Найди игру','Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в список «Без оценки».'],
    ['stack','Поставь оценку','Перетащи обложку на полку или нажми на неё и выбери ранг или балл.'],
-   ['save','Сохрани результат',offlineFile?'Черновик хранится в браузере. Чтобы показать рейтинг друзьям, скачай PNG.':'Черновик сохраняется в браузере. Нажми «Сохранить», чтобы записать его на сервер, или «Поделиться», чтобы получить ссылку.']
+   ['save','Сохрани результат',offlineFile?'Черновик хранится в браузере. Чтобы показать рейтинг друзьям, скачай PNG.':'Список сохраняется в этом браузере автоматически. Через «Поделиться» отправь друзьям текущие оценки. Для переноса всего списка скачай JSON.']
  ]
  popup(help?'tutorial':'start',help?'Как это работает':'Создай свой тир-лист',`
  <div class="steps">${steps.map(([i,t,s])=>`<div><div class="symbol">${icon(i,22)}</div><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div>
@@ -91,7 +91,7 @@ function choose(){
 function showLists(){
  const all=savedBoards()
  popup('lists','Мои тир-листы',`<p class="sub">Списки, доступные в этом браузере</p><div class="saved">${all.length?all.map(b=>`<div class="savedRow"><button data-action="open" ${attr(b.id)}>${icon('stack',22)}<span><b>${esc(b.title)}</b><small>${b.mode==='ranks'?'Ранги':'Баллы'} · ${count(b.items.length)} · ${new Date(b.modified).toLocaleDateString('ru')}</small></span></button>${circle('delete','trash','Удалить список',attr(b.id))}</div>`).join(''):`<div class="empty">${icon('folder',36)}Сохранённых тир-листов пока нет</div>`}</div>
- ${btn('start','Создать тир-лист','plus','primary full')}${offlineFile?'':btn('recover','Восстановить доступ','key','text full')}`)
+ ${btn('start','Создать тир-лист','plus','primary full')}${btn('import','Открыть из файла JSON','folder','text full')}<input hidden type="file" accept=".json,application/json" id="importFile" aria-label="Выбрать файл тир-листа"><p class="error" role="alert" id="importError"></p>`)
 }
 function openList(id){
  closeModal()
@@ -100,14 +100,13 @@ function openList(id){
 }
 function tone(i,n){return ['#ff978f','#ffb181','#ffd588','#dfe990','#a2e8b3','#81dece','#99ceff','#b3b0fc','#d2acf6','#f0a6d6'][n===6?[0,1,2,4,6,7][i]:i]}
 function fallback(text='Список недоступен'){
- editor.innerHTML=`<section class="errorPage"><h1>${esc(text)}</h1><p>Проверь ссылку или восстанови права автора с помощью кода.</p><div class="actions">${btn('recover','Ввести код','key')}${btn('retry','Повторить','','primary')}</div></section>`
+ editor.innerHTML=`<section class="errorPage"><h1>${esc(text)}</h1><p>Личные списки хранятся в браузере, где их создали. Если это ссылка от друга, проверь, что она скопирована целиком.</p><div class="actions">${btn('lists','Мои тир-листы','folder')}${btn('start','Создать тир-лист','plus','primary')}</div></section>`
 }
 async function route(){
  const token=++routeToken
  closeModal()
  clearTimeout(searchTimer);queryRequest?.abort();searchToken++
  const old=board
- if(old?.dirty&&old.version&&!old.deleted)pushBoard(old).catch(()=>{})
  const id=location.hash.slice(2)
  board=null
  home.hidden=!!id;editor.hidden=!id
@@ -116,12 +115,12 @@ async function route(){
  window.scrollTo(0,0)
  if(!id){editor.replaceChildren?.();altButton();if(old)home.focus({preventScroll:true});return}
  editor.innerHTML='<div class="empty">Загружаем тир-лист…</div>'
- if(!/^[a-zA-Z0-9_-]{14}$/.test(id))return fallback()
+ if(!location.hash.startsWith('#/'))return fallback()
  try{
-   const next=transient?.id===id?transient:await loadBoard(id)
+   const next=id.startsWith('s1.')?await readLink(id):transient?.id===id?transient:loadBoard(id)
    if(token!==routeToken)return
+   if(!next)return fallback()
    transient=null;board=next;renderEditor();editor.focus({preventScroll:true})
-   if(board.dirty&&board.version)pushBoard(board).catch(()=>{})
  }catch{if(token===routeToken)fallback()}
 }
 function renderEditor(){
@@ -132,9 +131,11 @@ function renderEditor(){
  const saveButton=btn('save','<span>Сохранить</span>','save','glass','aria-label="Сохранить тир-лист" title="Сохранить"')
  const download=btn('export','<span>Скачать PNG</span>','png',readOnly?'primary':'glass','aria-label="Скачать PNG" title="Скачать PNG"')
  const shareButton=btn('share','Поделиться','share','primary')
+ const own=readOnly&&loadBoard(board.id)
+ const snapshotAction=own?btn('open','Открыть оригинал','folder','glass',attr(board.id)):btn('duplicate','Создать копию','copy')
  editor.innerHTML=`<div class="toolbar">
   <div class="documentName"><h1>${readOnly?title:editTitle}</h1><div class="status" role="status" aria-atomic="true"></div></div>
-  <div class="tools">${readOnly?btn('recover','Я автор','key')+download:saveButton+download+(offlineFile?'':shareButton)+circle('manage','more','Управление списком')}</div>
+  <div class="tools">${readOnly?snapshotAction+download:saveButton+download+(offlineFile?'':shareButton)+circle('manage','more','Управление списком')}</div>
   </div>
   <div class="workspace ${readOnly?'readonly':''}">
     <section class="shelves" aria-label="Полки"></section>
@@ -196,11 +197,11 @@ function collapseSearch(){
 }
 function showSync(b){
  if(b!==board||!$('.status'))return
- let msg=b.readonly?'Только просмотр':b.diskError?'Ошибка записи в браузере':b.syncState==='conflict'?'Версия изменилась':b.syncState==='error'?'Только на устройстве · Повторить':b.syncState==='saving'?'Сохраняем…':!b.version?'Сохранено в браузере':b.dirty?'Сохраняем…':'Сохранено в '+new Date(b.updated).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})
- $('.status').innerHTML=`<span>${count(b.items.length)}</span> · ${b.syncState==='error'||b.syncState==='conflict'?btn(b.syncState==='error'?'save':'conflict',msg,'','inline'):msg}`
+ const msg=b.readonly?'Копия по ссылке':b.diskError?'Не удалось сохранить в браузере':'Сохранено в браузере'
+ $('.status').textContent=count(b.items.length)+' · '+msg
 }
 function art(g,full=false){
- const url=coverURL(g),backup=offlineFile?'':directCover(g)
+ const url=coverURL(g),backup=g.local?'':directCover(g)
  return `<span class="art" aria-hidden="true"><span>${esc(g.name)}</span>${url?`<img draggable="false" alt="" ${!full?'loading="lazy"':''} src="${esc(url)}" ${backup&&backup!==url?`data-fallback="${esc(backup)}"`:''}>`:''}</span>`
 }
 document.addEventListener('error',e=>{
@@ -301,49 +302,72 @@ function search(){
  remainingResults=local.slice(16)
  const more=remainingResults.length?btn('moreResults','Показать ещё · '+remainingResults.length,'','text full'):''
  const live=q.length>1&&!offlineFile
- const nothing='Ничего не найдено. Проверь название или попробуй другой язык.'
+ const nothing='В каталоге нет совпадений.'
  const hint=q?'Результаты':'Популярные игры'
  const status=$('#searchMessage')
- box.innerHTML=`<div class="hint">${hint}</div><div class="matches">${local.slice(0,16).map(result).join('')}${more}<div class="remoteState">${live?'Ищем в Steam и Microsoft Store…':!local.length?nothing:''}</div></div>`
+ const manual=q?btn('custom','Добавить вручную','plus','inline'):''
+ box.innerHTML=`<div class="hint">${hint}${manual}</div><div class="matches">${local.slice(0,16).map(result).join('')}${more}<div class="remoteState">${live?'Поиск в Microsoft Store…':!local.length?nothing:''}</div></div>`
  box.setAttribute('aria-busy',String(live))
  status.textContent=local.length?hint+' · '+count(local.length):live?'Идёт поиск':nothing
  updateRows()
  if(!live)return
  const controller=queryRequest=new AbortController()
  searchTimer=setTimeout(async()=>{
-   const included=new Set(catalog.map(g=>norm(g.name)))
-   const matches=[]
-   let errors=0
-   await Promise.all(['search','microsoft'].map(async provider=>{
-    try{
-     const found=await discover(q,provider,controller.signal)
+   const limit=setTimeout(()=>controller.abort(),9000)
+   try{
+     const found=await discover(q,controller.signal)
      if(token!==searchToken)return
-     const unique=found.filter(g=>{
+     const included=new Set(allGames.map(g=>norm(g.name)))
+     const matches=found.filter(g=>{
        const name=norm(g.name)
-       if(included.has(name)||byId.has(g.id))return false
+       if(!name||included.has(name))return false
        included.add(name);return true
      })
-     matches.push(...unique)
-     if(unique.length){
-       $('.remoteState').insertAdjacentHTML('beforebegin',unique.map(result).join(''))
-       updateRows()
-     }
-    }catch{errors++}
-   }))
-   if(token!==searchToken)return
-   const total=local.length+matches.length
-   const failure=errors===2?'Внешние каталоги недоступны.':'Один из каталогов недоступен.'
-   $('.remoteState').innerHTML=errors?failure+' '+btn('search','Повторить','','inline'):!total?nothing:''
-   box.setAttribute('aria-busy','false')
-   status.textContent=total?hint+' · '+count(total):errors?failure:nothing
- },320)
+     const message=$('.remoteState')
+     message.insertAdjacentHTML('beforebegin',matches.map(result).join(''))
+     updateRows()
+     const total=local.length+matches.length
+     message.textContent=total?'':nothing
+     status.textContent=total?hint+' · '+count(total):nothing
+   }catch{
+     if(token!==searchToken)return
+     const text=local.length?'':'Встроенный каталог проверен. Microsoft Store недоступен.'
+     $('.remoteState').textContent=text
+     if(text)status.textContent=text
+   }finally{
+     clearTimeout(limit)
+     if(token===searchToken)box.setAttribute('aria-busy','false')
+   }
+ },360)
+}
+function customGame(){
+ popup('custom','Добавить игру',`<label for="gameName">Название</label>
+ <div class="field"><input id="gameName" maxlength="120" value="${esc($('#gameSearch').value.trim())}" aria-describedby="gameError"></div>
+ <label for="gameYear">Год выхода, если известен</label>
+ <div class="field"><input id="gameYear" maxlength="4" inputmode="numeric" placeholder="Например, 2024" aria-describedby="gameError"></div>
+ <p class="error" role="alert" id="gameError"></p>${btn('addCustom','Добавить без оценки','plus','primary full')}`)
+ $('#gameName').focus()
+}
+function addCustom(){
+ const name=$('#gameName').value.trim(),year=$('#gameYear').value.trim()
+ if(!name)return invalidField('#gameName','Введи название игры.')
+ if(year&&!/^[0-9]{4}$/.test(year))return invalidField('#gameYear','Введи год из четырёх цифр.')
+ if(board.items.some(i=>entry(i).name.toLowerCase()===name.toLowerCase()&&(!year||entry(i).year===year)))return invalidField('#gameName','Эта игра уже в списке.')
+ const id='u'+rand(8)
+ remote.set(id,{id,name,year})
+ closeModal()
+ add([id])
+ remote.delete(id)
+ $('.tray').scrollTop=0
+ if(phone.matches)collapseSearch()
+ settle(id)
 }
 function add(ids,source){
- const currentBoard=board
  const fresh=ids.filter(id=>!board.items.some(i=>i.id===id)).map(id=>byId.get(id)||remote.get(id)).filter(Boolean)
  if(!fresh.length)return
+ if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
- board.items.unshift(...fresh.map(({id,name,year,art})=>({id,rank:null,name,year:year||'',...(id.startsWith('x')?{art}:{} )})))
+ board.items.unshift(...fresh.map(({id,name,year,art,platforms})=>({id,rank:null,name,year:year||'',...(id.startsWith('x')?{art,platforms}:{} )})))
  persist(board);drawBoard()
  if(modal.open){
     $('#addedNote').textContent='Добавлено в «Без оценки» · '+count(fresh.length)
@@ -353,10 +377,6 @@ function add(ids,source){
    $('#searchMessage').textContent=fresh[0].name+' · Без оценки — '+count(board.items.filter(i=>!i.rank).length)
    fly(fresh[0],rect)
  }
- for(const g of fresh)if(!byId.has(g.id))enrich(g).then(game=>{
-   const i=board?.items.find(i=>i.id===game.id)
-   if(currentBoard===board&&i&&!board.readonly&&game.name){i.year=game.year;i.name=game.name;persist(board);drawBoard()}
- }).catch(()=>{})
 }
 function move(id,rank,before){
  const old=board.items.find(i=>i.id===id)
@@ -406,11 +426,11 @@ function refreshRating(selector){
  focus?.focus({preventScroll:true})
 }
 function series(g){
- return g.series?catalog.filter(v=>v.series===g.series&&v.id!==g.id).sort((a,b)=>a.year-b.year):[]
+ return g.series?allGames.filter(v=>v.series===g.series&&v.id!==g.id).sort((a,b)=>a.year-b.year):[]
 }
 function related(g){
  if(board.readonly)return ''
- const similar=catalog.filter(i=>i.genre===g.genre&&i.id!==g.id&&(!g.series||g.series!==i.series)).slice(0,7)
+ const similar=allGames.filter(i=>g.genre&&i.genre===g.genre&&i.id!==g.id&&(!g.series||g.series!==i.series)).slice(0,7)
  const family=series(g)
  return `<div class="related"><details><summary>Похожие игры ${icon('down')}</summary>${similar.length?similar.map(result).join(''):'Нет данных о похожих играх'}</details>
  <details><summary>Игры серии ${icon('down')}</summary><div id="seriesBody">${family.length?'':'Нет данных о других играх серии'}</div></details><div role="status" id="addedNote"></div></div>
@@ -458,20 +478,6 @@ function details(g){
  dialogGame=g
  popup('game',g.name,description(g)+`<div id="rating">${rating()}</div>`+related(g),true)
  refreshRelated()
- if(!byId.has(g.id)&&!g.enriched)enrich(g).then(next=>{
-   if(modalState!=='game'||dialogGame!==g)return
-   dialogGame=next
-   $('#modalTitle').textContent=next.name
-   $('.aboutGame').outerHTML=description(next)
-   if(!board.readonly){
-     const similar=catalog.filter(i=>i.genre===next.genre&&i.id!==next.id).slice(0,7)
-     if(similar.length){
-       const group=$('.related details')
-       group.innerHTML=group.querySelector('summary').outerHTML+similar.map(result).join('')
-       updateRows()
-     }
-   }
- }).catch(()=>{})
 }
 function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return
@@ -480,31 +486,55 @@ function setRank(rank){
  $('#addedNote').textContent=rank?'Игра на полке '+rank:'Игра возвращена в «Без оценки»'
  settle(dialogGame.id)
 }
-function codeBlock(b){
- return `<details class="secret"><summary>Код восстановления ${icon('down')}</summary><p class="sub">Сохрани код отдельно. Он даёт право редактировать и удалить этот список. Не отправляй его друзьям.</p><div class="field"><input aria-label="Код восстановления" readonly value="${b.id}.${b.key}">${circle('copy','copy','Скопировать код')}</div></details>`
+function save(){
+ if(persist(board))toast('Тир-лист сохранён в этом браузере')
+ else popup('saveError','Браузер не сохранил список',`<p class="sub">Скачай резервную копию, прежде чем закрыть страницу.</p>${backupButton()}`)
 }
-function shareDialog(){
- popup('share','Поделиться тир-листом',`<p class="sub">Любой, у кого есть ссылка, увидит оценённые игры и последующие изменения. Игры без оценки останутся видны только тебе.</p>${btn('publish','Сохранить и получить ссылку','share','primary full')}`)
+function backupButton(){
+ return btn('backup','Скачать копию JSON','download','glass full')
 }
-async function save(share){
- if(offlineFile)return toast(storeBoard(board)?'Сохранено в браузере':'Браузер не смог сохранить список. Скачай PNG.')
- const b=board,first=!b.version
- if(share&&!b.shared&&modalState!=='share')return shareDialog()
- const button=modal.open?modal.querySelector('[data-action=publish]'):$('[data-action='+(share?'share':'save')+']')
- const label=button?.innerHTML
- if(button){button.disabled=true;button.setAttribute('aria-busy','true');if(button.closest('dialog'))button.textContent='Сохраняем…'}
+function downloadBackup(){
+ const file=new Blob([backupJSON(board)],{type:'application/json'})
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(file)
+ a.download=board.title.replace(/[\\/:*?"<>|]/g,'-')+'.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function openCopy(data){
+ transient={...emptyBoard(data.mode),...cleanBoard(data)}
+ persist(transient)
+ openList(transient.id)
+}
+modal.addEventListener('change',async event=>{
+ if(event.target.id!=='importFile')return
+ const input=event.target,file=input.files[0]
+ if(!file)return
  try{
-    await pushBoard(b,share)
-    if(b!==board)return
-    if(share){
-      popup('link','Ссылка на тир-лист',`<p class="sub">Отправь ссылку друзьям. После твоих правок им достаточно обновить страницу.</p>
-      <div class="field"><input readonly aria-label="Ссылка на тир-лист" value="${esc(boardLink(b))}">${btn('copy','Копировать','copy','primary')}</div>
-      ${first?'<p class="sub">Для входа с другого устройства сохрани код ниже.</p>':''}${codeBlock(b)}`)
-    }else if(first)popup('saved','Тир-лист сохранён',`<p class="sub">Список доступен в «Моих тир-листах». Для редактирования на другом устройстве сохрани код восстановления.</p>${codeBlock(b)}${btn('close','Готово','','primary full')}`)
-    else toast('Изменения сохранены')
- }catch(e){
-   if(b===board)popup('saveError','Не удалось сохранить',`<p class="sub">${esc(e.status?e.message:'Проверь соединение и повтори сохранение.')} ${b.diskError?'Не закрывай вкладку.':'Твои правки остались в браузере.'}</p>${btn(e.status===409?'conflict':share?'share':'save',e.status===409?'Выбрать версию':'Повторить','','primary full')}`)
- }finally{if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=label}}
+   if(file.size>maxFile)throw Error()
+   const data=parseBackup(await file.text())
+   if(input.isConnected&&modal.open)openCopy(data)
+ }catch{
+   if(input.isConnected)$('#importError').textContent='Не удалось открыть файл. Выбери копию JSON из TierStack размером до 1,5 МБ.'
+ }finally{input.value=''}
+})
+async function share(button){
+ const b=board
+ persist(b)
+ if(!b.items.some(i=>i.rank!==null)){
+   popup('share','Поставь первую оценку',`<p class="sub">По ссылке видны только игры на полках. Перетащи игру или выбери оценку в её карточке.</p>${btn('close','К списку','','primary full')}`)
+   return
+ }
+ button.disabled=true
+ try{
+   const url=await boardLink(b)
+   if(b!==board)return
+   popup('link','Поделиться тир-листом',`<p class="sub">В ссылке только игры с оценкой. После правок отправь новую ссылку. Старую копию отозвать нельзя.</p>
+   <div class="field"><input readonly aria-label="Ссылка на тир-лист" value="${esc(url)}">${btn('copy','Копировать','copy','primary')}</div>
+   ${b.diskError?'<p class="error" role="alert">Оригинал не сохранился. Скачай копию JSON.</p>'+backupButton():''}`)
+ }catch{
+   if(b===board)popup('linkError','Не удалось создать ссылку',`<p class="sub">Попробуй скачать рейтинг как картинку. Для переноса всех игр вместе с неоценёнными подойдёт JSON.</p>${btn('export','Скачать PNG','png','primary full')}${backupButton()}`)
+ }finally{button.disabled=false}
 }
 function invalidField(selector,message){
  const input=$(selector)
@@ -514,20 +544,13 @@ function invalidField(selector,message){
  input.focus()
 }
 modal.addEventListener('input',event=>{
- if(!event.target.matches('#code,#newTitle'))return
+ if(!event.target.matches('#gameName,#gameYear,#newTitle'))return
  event.target.removeAttribute('aria-invalid')
  $('.error').textContent=''
 })
-function recover(){
- popup('recover','Восстановить доступ',`<p class="sub" id="codeHint">Вставь код из настроек своего тир-листа. Не отправляй его другим людям.</p>
- <label for="code">Код восстановления</label><div class="field"><input id="code" type="password" aria-describedby="codeHint codeError" autocomplete="current-password"></div>
- <p class="error" role="alert" id="codeError"></p>${btn('restore','Открыть редактор','key','primary full')}`)
- $('#code').focus()
-}
 function manage(){
- popup('manage','Настройки тир-листа',`<p class="sub">${esc(board.title)} · ${board.shared?'Доступен по ссылке':'Личный'}</p>
- ${offlineFile?'<p class="sub">Список хранится только в этом браузере.</p>':board.version?codeBlock(board):'<p class="sub">Чтобы получить код восстановления, сохрани список на сервере.</p>'}
- ${btn('rename','Изменить название','pen','glass full')}${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
+ popup('manage','Настройки тир-листа',`<p class="sub">Оригинал хранится в этом браузере. Скачай JSON со всеми играми, чтобы открыть его на другом устройстве через «Мои тир-листы».</p>
+ ${btn('rename','Изменить название','pen','glass full')}${backupButton()}${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
 }
 function rename(){
  popup('rename','Название тир-листа',`<div class="field"><input id="newTitle" value="${esc(board.title)}" maxlength="72" aria-labelledby="modalTitle" aria-describedby="nameError"></div><p class="error" id="nameError" role="alert"></p>${btn('renamed','Готово','','primary full')}`)
@@ -535,15 +558,11 @@ function rename(){
 }
 function confirmDelete(id){
  const b=board?.id===id?board:read('board:'+id)
- popup('delete','Удалить тир-лист?',`<p class="sub">«${esc(b.title)}» и все оценки будут удалены. Ссылка перестанет работать. Отменить удаление нельзя.</p><p class="error" role="alert"></p><div class="actions">${btn('close','Отмена')}${btn('erase','Удалить','trash','danger glass',attr(id))}</div>`)
+ popup('delete','Удалить тир-лист?',`<p class="sub">«${esc(b.title)}» будет удалён из этого браузера. Отправленные копии останутся доступны.</p><p class="error" role="alert"></p><div class="actions">${btn('close','Отмена')}${btn('erase','Удалить','trash','danger glass',attr(id))}</div>`)
 }
-async function erase(id){
- const b=board?.id===id?board:read('board:'+id)
- if(syncs.has(id))await syncs.get(id).catch(()=>{})
- if(b.version)await boardAPI(b,'DELETE')
- b.deleted=true
+function erase(id){
  localStorage.removeItem('ts:board:'+id)
- if(board?.id===id)location.hash=''
+ if(board?.id===id&&!board.readonly)location.hash=''
  else{showLists();altButton()}
 }
 function start(){
@@ -551,7 +570,7 @@ function start(){
 }
 async function act(button){
  const {action:a,id,rank}=button.dataset
- if(board?.readonly&&['add','save','share','rename','manage','remove','rank','clearRank','publish','renamed'].includes(a))return
+ if(board?.readonly&&['add','custom','addCustom','save','share','rename','manage','remove','rank','clearRank','renamed'].includes(a))return
  switch(a){
    case 'close':return closeModal()
    case 'skip':return (home.hidden?editor:home).focus()
@@ -572,7 +591,8 @@ async function act(button){
    case 'lists':return showLists()
    case 'open':return openList(id)
    case 'add':return add([id],button)
-   case 'search':return search()
+   case 'custom':return customGame()
+   case 'addCustom':return addCustom()
    case 'moreResults':return moreResults()
    case 'details':return details(entry(board.items.find(i=>i.id===id)))
    case 'synopsis':{
@@ -599,14 +619,12 @@ async function act(button){
      $('#boardTitle').textContent=board.title;$('.titleEdit').setAttribute('aria-label','Переименовать список «'+board.title+'»');document.title=board.title+' · TierStack';return closeModal()
    case 'manage':return manage()
    case 'delete':return confirmDelete(id)
-   case 'erase':{
-     button.disabled=true;button.textContent='Удаляем…'
-     try{await erase(id)}finally{button.disabled=false;button.textContent='Удалить'}
-     return
-   }
-   case 'save':if(modal.open)closeModal();return save(false)
-   case 'share':case 'publish':return save(true)
-   case 'retry':return route()
+   case 'erase':return erase(id)
+   case 'save':return save()
+   case 'backup':return downloadBackup()
+   case 'import':return $('#importFile').click()
+   case 'share':return share(button)
+   case 'duplicate':return openCopy(board)
    case 'export':return exportPNG(board,button)
    case 'copy':{
      const input=button.parentElement.querySelector('input')
@@ -622,25 +640,6 @@ async function act(button){
      note.textContent=message
      return
    }
-   case 'recover':return recover()
-   case 'restore':{
-     const code=$('#code').value.trim()
-     if(!/^[a-zA-Z0-9_-]{14}\.[a-zA-Z0-9_-]{32}$/.test(code))return invalidField('#code','Вставь код целиком, включая точку между двумя частями.')
-     const [i,k]=code.split('.')
-     const label=button.innerHTML
-     button.disabled=true;button.textContent='Проверяем код…'
-     try{
-       const restored=await loadBoard(i,k)
-       if(!button.isConnected||!modal.open)return
-       transient=restored
-       return openList(i)
-     }catch(err){
-       if(button.isConnected&&modal.open)invalidField('#code',err.status===404||err.message==='Проверь код восстановления'?'Код не подходит. Проверь его или скопируй заново.':'Не удалось проверить код. Повтори попытку.')
-     }finally{button.disabled=false;button.innerHTML=label}
-     return
-   }
-   case 'conflict':return popup('conflict','Выбери версию',`<p class="sub">Список изменился на другом устройстве. Загрузить его с сервера и отменить местные правки?</p><div class="actions">${btn('close','Отмена')}${btn('refresh','Загрузить','','primary')}</div>`)
-   case 'refresh':transient=await loadBoard(board.id,null,true);return route()
  }
 }
 document.addEventListener('click',event=>{
@@ -651,11 +650,9 @@ document.addEventListener('click',event=>{
  })
 })
 modal.addEventListener('keydown',e=>{
- if(e.key==='Enter'&&e.target.matches('#newTitle,#code'))modal.querySelector('.primary').click()
+ if(e.key==='Enter'&&e.target.matches('#newTitle,#gameName,#gameYear'))modal.querySelector('.primary').click()
 })
 window.addEventListener('hashchange',route)
-window.addEventListener('online',()=>{if(board?.dirty&&board.version)pushBoard(board).catch(()=>{})})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&board?.dirty&&board.version)pushBoard(board).catch(()=>{})})
 document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon))
 $('.my').setAttribute('aria-label','Мои тир-листы')
 let seed=513

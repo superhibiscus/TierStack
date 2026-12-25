@@ -24,6 +24,8 @@ function settle(id,rect){
  animate(el.closest('.drop'),[{boxShadow:'inset 0 0 0 1px var(--rim)',backgroundColor:'var(--active)'},{boxShadow:'none',backgroundColor:'var(--soft)'}],340)
 }
 let drag=null,suppress=false
+// A new press is deliberate even immediately after a drop.
+document.addEventListener('pointerdown',()=>{suppress=false},true)
 editor.addEventListener('pointerdown',e=>{
  const card=e.target.closest('.card')
  if(!card||e.button!==0||board?.readonly||!e.isPrimary||drag)return

@@ -52,6 +52,10 @@ async function exportPNG(b,button){
           const w=image.width*scale,h=image.height*scale
           ctx.drawImage(image,x+(196-w)/2,y+(294-h)/2,w,h);ctx.restore()
         }
+        if(!image){
+          text(g.name,x+98,y+140,20,176,'#fafafa','center')
+          text(g.year||'—',x+98,y+172,18,176,'#b9bac1','center')
+        }
         text(g.name,x,y+325,23,199)
         text(g.year||'—',x,y+351,20,199,light?'#53535c':'#aaaab2')
       }))

@@ -1,28 +1,17 @@
-# Free trial. Render Free Postgres expires 30 days after provisioning.
-# To use Neon or another external Postgres instead, deploy render-neon.yaml.
 services:
   - type: web
     name: tierstack
-    runtime: node
-    region: frankfurt
-    plan: free
-    buildCommand: npm ci --omit=dev && npm run build
-    startCommand: npm start
-    healthCheckPath: /healthz
+    runtime: static
+    buildCommand: test -s public/index.html
+    staticPublishPath: ./public
     autoDeployTrigger: commit
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        fromDatabase:
-          name: tierstack-db
-          property: connectionString
-
-databases:
-  - name: tierstack-db
-    databaseName: tierstack
-    user: tierstack
-    postgresMajorVersion: "17"
-    region: frankfurt
-    plan: free
-    ipAllowList: []
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
