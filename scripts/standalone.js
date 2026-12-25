@@ -1,0 +1,21 @@
+// Build an optional file:// copy that never needs a local server.
+import {readFileSync as file,writeFileSync as write} from 'node:fs'
+const root='public/'
+const read=p=>file(root+p,'utf8')
+const embed=(p,type='image/webp')=>'data:'+type+';base64,'+file(root+p,'base64')
+const page=read('index.html').replaceAll('logo.svg',embed('logo.svg','image/svg+xml')).replace('pad.webp',embed('pad.webp'))
+const styles=read('style.css').replace(/url\(media\/onest-\w+.woff2\) format\('woff2'\), /g,'').replace('url(wave.svg)','url('+embed('wave.svg','image/svg+xml')+')')
+const games=JSON.parse(read('catalog.js').slice('const catalog = '.length).trim().slice(0,-1))
+for(const game of games)game.art=embed('covers/'+game.id+'.webp')
+function inline(s){
+ return '<script>'+s.replaceAll('</script','<\\/script')+'</script>'
+}
+const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+styles+'</style>')
+ .replace(/<script src="([^"]+)" defer><\/script>/g,(_,name)=>{
+   if(name==='catalog.js')return inline('const catalog='+JSON.stringify(games))
+   let s=read(name)
+   if(name==='app.js')s=s.replace("const offlineFile=location.protocol==='file:'","const offlineFile=true")
+   if(name==='api.js')s=s.replace(/const coverURL=.+/,'const coverURL=g=>g.art')
+   return inline(s)
+ })
+write(process.argv[2]||"TierStack.html",copy.replace(/(<script>const catalog=[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4"))

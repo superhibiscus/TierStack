@@ -1,0 +1,16 @@
+# Paste the private PostgreSQL connection string into Render, never into Git.
+services:
+  - type: web
+    name: tierstack
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --omit=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
