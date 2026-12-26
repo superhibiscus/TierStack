@@ -1,7 +1,41 @@
 'use strict';
 const allGames=[...catalog,...steamCatalog]
 const byId=new Map(allGames.map(g=>[g.id,g]))
-const genres=[...new Set(allGames.map(g=>g.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'))
+// Specific gameplay tags outrank broad labels such as Action, Adventure and Casual.
+// Steam returns the community tags in descending order of relevance.
+const genreTags={
+ 'Файтинг':[1743,4736,6506],
+ 'Метроидвания':[1628],
+ 'Ужасы':[1667,1721,3978],
+ 'Рогалик':[1716,3959,42804,454187,1091588],
+ 'Визуальная новелла':[3799,31579],
+ 'Шутер':[1663,1774,3814,3954,4255,4637,4758,5547,56690,353880,620519,1023537,1199779],
+ 'Платформер':[1625,3877,5379,5395,5537],
+ 'RPG':[122,1754,4231,4434,4474,10695,17305,21725],
+ 'Выживание':[1662,1100689],
+ 'Гонки':[699,4102],
+ 'Спорт':[701,5727,5914,7038,22955,28444,847164,1254546,1254552],
+ 'Стратегия':[9,1645,1670,1676,1723,1741,3813,4364,14139],
+ 'Головоломка':[1664,1738],
+ 'Симулятор':[599,4328,37799,87918],
+ 'Карточная игра':[1666,9271,791774],
+ 'Ритм-игра':[1752],
+ 'MOBA':[1718],
+ 'Экшен':[1646,4158,4777],
+ 'Приключения':[1698,4486,5900,11014],
+ 'Песочница':[3810]
+}
+const tagGenre=new Map(Object.entries(genreTags).flatMap(([genre,ids])=>ids.map(id=>[id,genre])))
+const broadTags={19:'Экшен',21:'Приключения',597:'Казуальная',1644:'Симулятор',1687:'Стелс',1742:'Приключения',4106:'Приключения',12472:'Симулятор',15045:'Симулятор',29482:'Экшен',176981:'Шутер',379975:'Казуальная'}
+function steamGenre(tags=[]){
+ const top=tags.slice(0,20)
+ const specific=top.findIndex(t=>tagGenre.has(t))
+ const broad=top.findIndex(t=>broadTags[t])
+ if(specific>=0&&(specific<7||broad<0||specific<=broad+3))return tagGenre.get(top[specific])
+ return broadTags[top[broad]]||''
+}
+
+const genres=[...new Set([...allGames.map(g=>g.genre),...Object.keys(genreTags),...Object.values(broadTags)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'))
 const remote=new Map()
 const escapeHTML=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const base64url=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
@@ -17,13 +51,15 @@ function toggleShelf(b,id,enabled){
 }
 const emptyBoard=mode=>({id:rand(10),mode,title:'Мой тир-лист',items:[],modified:Date.now()})
 const msImage=url=>typeof url==='string'&&/^https:\/\/store-images\.s-microsoft\.com\/image\/apps\.[\w.-]{8,500}$/.test(url)
-const directCover=g=>/^\d+$/.test(g.id)?'https://cdn.cloudflare.steamstatic.com/steam/apps/'+g.id+'/library_600x900.jpg':msImage(g.art)?g.art+'?w=400&h=600':''
+const steamArt=(id,path)=>'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'+id+'/'+path
+const assetPath=path=>typeof path==='string'&&/^(?:[\da-f]{40}\/)?library_(?:capsule|600x900|hero)(?:_2x)?\.(?:jpg|png|webp)$/.test(path)
+const directCover=g=>/^\d+$/.test(g.id)?steamArt(g.id,g.capsule||'library_600x900.jpg'):msImage(g.art)?g.art+'?w=400&h=600':''
 const coverURL=g=>g.local?'covers/'+(g.coverId||g.id)+'.webp':byId.get(g.coverId||g.id)?.art||directCover(g)
 function bannerURL(g){
   const id=g.coverId||g.id
   if(!/^\d+$/.test(id))return ''
   if(g.local)return g.banner||'banners/'+id+'.webp'
-  return 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'+id+'/library_hero.jpg'
+  return steamArt(id,g.hero||'library_hero.jpg')
 }
 const platforms=g=>Object.entries({s:'Steam',m:'Microsoft Store',c:'ПК',p:'PlayStation',x:'Xbox',n:'Nintendo'}).filter(([k])=>g.platforms?.includes(k)).map(([,v])=>v).join(' · ')
 const norm=v=>(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
@@ -48,20 +84,27 @@ function catalogEntry(i){
   // Older lists still use the Microsoft ID for drag, rating, sharing and removal.
   if(game)return {...game,id:i.id,coverId:game.id,name:i.name||game.name,
     art:game.art||i.art,platforms:game.platforms+(i.platforms||'')}
-  return byId.get(i.id)||remote.get(i.id)||i
+  return byId.get(i.id)||i
 }
 function entry(i){
   const game=catalogEntry(i)
-  return i.genre&&i.genre!==game.genre?{...game,genre:i.genre}:game
+  return game.genre||!i.genre?game:{...game,genre:i.genre}
 }
-// Xbox also labels the Silent Hill f upgrade and both dual-game packs as games.
-const storeExtras=new Set(['x9NFP1HC2JXX2','x9MZQ9BGNL7VK','x9N5XVTVJNLHF'])
+// Microsoft sometimes returns DLC, upgrades and multi-game packs as standalone games.
+const storeExtras=new Set(['x9NFP1HC2JXX2','x9MZQ9BGNL7VK','x9N5XVTVJNLHF','x9PKHJP2TSCL2',
+  'x9P992069XX42','x9NZV3LLJ1L6V','x9P63B4F2TMNN','x9N8XBS765NT6'])
 function mergeStoreResults(local,found){
   const seen=new Set(local.map(g=>g.id)),titles=new Set(),extras=[]
+  const steam=new Map()
+  for(const game of found){
+    if(!game.year||!game.platforms?.includes('s'))continue
+    const key=releaseKey(game)
+    steam.set(key,steam.has(key)?null:game)
+  }
   for(const item of found){
     if(storeExtras.has(item.id))continue
-    const game=storeMatch(item)||item
-    if(game!==item&&!game.platforms.includes(item.platforms))game.platforms+=item.platforms
+    const game=storeMatch(item)||(item.id.startsWith('x')&&steam.get(releaseKey(item)))||item
+    if(game!==item&&item.platforms&&!game.platforms.includes(item.platforms))game.platforms+=item.platforms
     const key=releaseKey(game)
     if(seen.has(game.id)||titles.has(key))continue
     seen.add(game.id)
@@ -88,6 +131,19 @@ const maxLink=16000
 function requireValue(valid){
   if(!valid)throw Error('Некорректный тир-лист')
 }
+// Older search results paired two titles with unrelated Steam releases.
+// Never redirect the actual owners of those IDs or collapse two saved cards.
+function correctedId(item,ids){
+  const name=typeof item.name==='string'?norm(item.name):''
+  if(item.id==='530320'&&['sallyface','sullyface','sallyfaceepisodeone','саллифейс'].includes(name)&&!ids.has('541570'))return '541570'
+  if(item.id==='1430590'&&name.endsWith('thecosmicshake')&&!ids.has('1282150'))return '1282150'
+  return item.id
+}
+function savedItem(g,rank=null){
+  const {id,name,year,art,platforms,genre,date,description,capsule,hero}=g
+  const base={id,rank,name,year:year||''}
+  return byId.has(id)?base:{...base,art,platforms,genre,date,description,capsule,hero}
+}
 // Only copy explicitly allowed data from links and files. No arbitrary cover URLs.
 function cleanBoard(input){
   requireValue(input && ['points','ranks'].includes(input.mode) && Array.isArray(input.items) && input.items.length<=maxGames)
@@ -96,15 +152,16 @@ function cleanBoard(input){
   requireValue(Array.isArray(statuses)&&statuses.length<=statusIds.length)
   const enabled=statusIds.filter(id=>statuses.includes(id))
   requireValue(enabled.length===statuses.length)
-  const levels=shelfIds(input),scale=ranks(input),seen=new Set()
+  const levels=shelfIds(input),scale=ranks(input)
+  const ids=new Set(input.items.map(i=>i?.id))
+  requireValue(ids.size===input.items.length)
   const items=input.items.map(i=>{
-    requireValue(i && typeof i.id==='string' && !seen.has(i.id) && (i.rank===null||levels.includes(i.rank)))
-    const {id,rank}=i
-    seen.add(id)
+    requireValue(i && typeof i.id==='string' && (i.rank===null||levels.includes(i.rank)))
+    const id=correctedId(i,ids),rank=i.rank
     const game=byId.get(id)
     const row={id,rank}
     if(i.unfinished===true&&scale.includes(rank))row.unfinished=true
-    if(genres.includes(i.genre)&&i.genre!==game?.genre)row.genre=i.genre
+    if(!game?.genre&&genres.includes(i.genre))row.genre=i.genre
     if(game)return {...row,name:game.name,year:game.year||''}
     const ms=/^x[A-Z0-9]{12}$/.test(id)
     requireValue(ms||/^u[\w-]{11}$/.test(id)||/^\d{1,10}$/.test(id))
@@ -112,6 +169,15 @@ function cleanBoard(input){
     requireValue(i.year===undefined || typeof i.year==='string' && /^(?:\d{4})?$/.test(i.year))
     row.name=i.name.trim()
     row.year=i.year||''
+    if(ms||/^\d+$/.test(id)){
+      if(typeof i.description==='string'&&i.description.trim())row.description=i.description.trim().slice(0,500)
+      if(typeof i.date==='string'&&/^\d{2}\.\d{2}\.\d{4}$/.test(i.date))row.date=i.date
+    }
+    if(/^\d+$/.test(id)){
+      row.platforms=['sx','sm'].includes(i.platforms)?i.platforms:'s'
+      if(assetPath(i.capsule))row.capsule=i.capsule
+      if(assetPath(i.hero))row.hero=i.hero
+    }
     if(ms){
       row.platforms=i.platforms==='x'?'x':'m'
       if(msImage(i.art))row.art=i.art
@@ -206,8 +272,10 @@ function parseBackup(text){
 async function boardLink(b){
   const {title,mode,items,statuses}=cleanBoard(b)
   const placed=items.filter(i=>i.rank!==null).map(({unfinished,...i})=>{
-    if(!byId.has(i.id))return i
-    return i.genre?[i.id,i.rank,i.genre]:[i.id,i.rank]
+    if(byId.has(i.id))return [i.id,i.rank]
+    // A public link carries only small metadata. Fetch missing details by ID.
+    delete i.description
+    return i
   })
   const data=[b.id,mode,title,placed]
   if(statuses)data.push(statuses)
@@ -264,18 +332,107 @@ function msGame(d){
  const src=pic?.Uri?.replace(/^\/\//,'https://')?.split('?')[0]
  const art=msImage(src)?src:undefined
  const date=d.MarketProperties?.[0]?.OriginalReleaseDate
- const year=date?.slice(0,4)
- const categories={'Action & adventure':'Приключения',Shooter:'Шутер','Role playing':'RPG','Racing & flying':'Гонки','Simulation':'Симулятор',Strategy:'Стратегия','Puzzle':'Головоломка','Sports':'Спорт'}
+ const year=date?.slice(0,4)||''
+ const categories={Fighting:'Файтинг',Platformer:'Платформер','Puzzle & trivia':'Головоломка','Card & board':'Карточная игра','Action & adventure':'Приключения',Shooter:'Шутер','Role playing':'RPG','Racing & flying':'Гонки','Simulation':'Симулятор',Strategy:'Стратегия','Puzzle':'Головоломка','Sports':'Спорт'}
  const desc=(p.ShortDescription||p.ProductDescription||'').trim()
  return {id:'x'+d.ProductId,name:p.ProductTitle.slice(0,180),year,art,platforms:d.Properties?.XboxLiveTier||d.Properties?.XboxConsoleGenCompatible?.length?'x':'m',date:date?.slice(0,10).split('-').reverse().join('.'),genre:categories[d.Properties?.Category],description:desc.length>500?desc.slice(0,496)+'…':desc}
 }
-async function discover(q,signal){
+async function searchMicrosoft(q,signal){
   const lang=/[а-яё]/i.test(q)?'ru-ru':'en-us'
   const suggestions=await msData('productFamilies/autosuggest?market=US&languages='+lang+'&query='+encodeURIComponent(q)+'&productFamilyNames=Games',signal)
   const ids=[...new Set(productIDs(suggestions.Results||[]).map(p=>p.ProductId))].slice(0,9)
   if(!ids.length)return []
+  return microsoftItems(ids,signal)
+}
+async function microsoftItems(ids,signal){
   const data=await msData('products?bigIds='+ids.join(',')+'&market=US&languages=ru-ru,en-us',signal)
   const games=data.Products.filter(d=>ids.includes(d.ProductId)&&d.ProductType==='Game'&&d.LocalizedProperties?.length).map(msGame)
-  for(const g of games)remote.set(g.id,g)
   return games
+}
+
+// Render forwards only these fixed paths. Neither API needs credentials.
+const requestOptions=signal=>({signal,credentials:'omit',referrerPolicy:'no-referrer'})
+async function steamItems(path,params,signal){
+  const payload={
+    context:{language:'russian',country_code:'US',steam_realm:1},
+    data_request:{include_assets:true,include_release:true,include_basic_info:true,include_tag_count:20},
+    ...params
+  }
+  const res=await fetch('catalog/steam/'+path+'?input_json='+encodeURIComponent(JSON.stringify(payload)),requestOptions(signal))
+  if(!res.ok)throw Error('Steam')
+  const {response}=await res.json()
+  return (response.store_items||[]).map(steamGame).filter(Boolean)
+}
+function steamGame(item){
+  if(item.item_type!==0||item.type!==0||item.success!==1||!item.visible||!item.name||!Number.isSafeInteger(item.id)||item.id<=0)return
+  const id=String(item.id)
+  if(byId.has(id))return byId.get(id)
+  const stamp=item.release?.original_release_date||item.release?.steam_release_date
+  const date=stamp>0?new Date(stamp*1000).toLocaleDateString('ru-RU',{timeZone:'UTC'}):''
+  const g={id,name:item.name.slice(0,180),platforms:'s',date,year:date.slice(-4),
+    genre:steamGenre(item.tagids),description:(item.basic_info?.short_description||'').trim().slice(0,500)}
+  if(assetPath(item.assets?.library_capsule))g.capsule=item.assets.library_capsule
+  if(assetPath(item.assets?.library_hero))g.hero=item.assets.library_hero
+  return g
+}
+function searchSteam(q,signal){
+  return steamItems('search',{
+    query_name:'search',search_term:q,max_results:10,
+    filters:{type_filters:{include_games:true},content_descriptors_excluded:[3,4]},
+    use_name_match_scoring:true
+  },signal)
+}
+// Start both requests together. A slow or unavailable second store cannot hide Steam hits.
+async function discover(q,signal,steamEnabled,onSteam){
+  if(!steamEnabled)return searchMicrosoft(q,signal)
+  const first=searchSteam(q,signal)
+  const both=Promise.allSettled([first,searchMicrosoft(q,signal)])
+  if(onSteam)await first.then(onSteam,()=>{})
+  const results=await both
+  if(results.every(r=>r.status==='rejected'))throw Error('Поиск недоступен')
+  return results.flatMap(r=>r.value||[])
+}
+
+// Only unknown store IDs need a lookup on older saves and public links.
+// No ranks, local titles, board identifiers or manual cards go to either store.
+async function restoreMetadata(items,signal,update){
+  const missing=items.filter(i=>!byId.has(catalogId(i))&&(!i.description||!i.genre))
+  for(const ms of [false,true]){
+    const pending=missing.filter(i=>ms?i.id.startsWith('x'):/^\d+$/.test(i.id))
+    for(let n=0;n<pending.length&&!signal.aborted;n+=40){
+      const batch=pending.slice(n,n+40),ids=batch.map(i=>ms?i.id.slice(1):i.id)
+      try{
+        const games=ms?await microsoftItems(ids,signal):
+          await steamItems('items',{ids:ids.map(id=>({appid:Number(id)}))},signal)
+        if(signal.aborted)return
+        const changed=[]
+        for(const game of games){
+          const item=batch.find(i=>i.id===game.id)
+          if(!item)continue
+          if(!ms&&item.platforms?.includes('x'))game.platforms='sx'
+          const {id,rank,...data}=savedItem(game)
+          for(const [key,value] of Object.entries(data))if(value)item[key]=value
+          changed.push(item)
+        }
+        if(changed.length)update(changed)
+      }catch{break} // Keep the stored data if a store is offline.
+    }
+  }
+}
+
+const scores=new Map()
+async function lookupScore(id){
+  if(!/^\d{1,10}$/.test(id))return
+  if(scores.has(id))return scores.get(id)
+  const url='catalog/steam/details?appids='+id+'&filters=metacritic&cc=us'
+  const res=await fetch(url,requestOptions(AbortSignal.timeout(6500)))
+  if(!res.ok)throw Error('Steam')
+  const row=(await res.json())[id]
+  if(!row?.success)return
+  const mc=row.data?.metacritic
+  const score=mc?.score
+  const result=Number.isInteger(score)&&score>0&&score<=100?
+    {score,mc:mc.url?.match(/^https:\/\/www\.metacritic\.com\/game\/(?:pc\/)?([\w-]+)(?:[/?]|$)/)?.[1]}:null
+  scores.set(id,result)
+  return result
 }

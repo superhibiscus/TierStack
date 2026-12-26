@@ -2,10 +2,10 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const esc=escapeHTML,editor=$('#editor'),modal=$('#modal'),home=$('#home')
 let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,toastTimer,dialogGame,modalState=''
-let modalOpener,queryRequest,remainingResults=[]
+let modalOpener,queryRequest,metadataRequest,remainingResults=[]
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
-const onlineCharts=!offlineFile&&location.protocol==='https:'
+const onlineStores=!offlineFile&&location.protocol==='https:'
 const steam=steamFeed()
 let chartTimer,shownChart
 const statusMeta={
@@ -168,7 +168,7 @@ function fallback(text='Список недоступен'){
 async function route(){
  const token=++routeToken
  closeModal()
- clearTimeout(chartTimer);clearTimeout(searchTimer);queryRequest?.abort();searchToken++
+ clearTimeout(chartTimer);clearTimeout(searchTimer);queryRequest?.abort();metadataRequest?.abort();searchToken++
  const old=board
  const id=location.hash.slice(2)
  board=null
@@ -226,6 +226,26 @@ function renderEditor(){
     </aside>`}
   </div>`
  drawBoard()
+ metadataRequest?.abort()
+ if(onlineStores){
+   metadataRequest=new AbortController()
+   restoreMetadata(board.items,metadataRequest.signal,changed=>{
+     drawBoard()
+     const current=changed.find(i=>i.id===dialogGame?.id)
+     if(current&&modalState==='game'){
+       dialogGame=entry(current)
+       const header=$('.aboutGame')
+       const title=`<h2 tabindex="-1" id="modalTitle">${esc(dialogGame.name)}</h2>`
+       const focused=document.activeElement===header.querySelector('h2')
+       modal.querySelector('.desc')?.remove()
+       header.outerHTML=description(dialogGame,title)
+       if(focused)$('#modalTitle').focus({preventScroll:true})
+       if(!board.readonly)$('.related').innerHTML=relatedGroups(dialogGame)
+       refreshRelated()
+       fetchScore(dialogGame)
+     }
+   })
+ }
  if(!readOnly){
    const input=$('#gameSearch')
    input.addEventListener('focus',openSearch)
@@ -360,7 +380,7 @@ function drawBoard(){
    if(!lane)continue
    const game=entry(item)
    let node=oldCards.get(item.id)
-   const stamp=JSON.stringify([item.rank,game.name,game.year,game.local?null:game.art])
+   const stamp=JSON.stringify([item.rank,game.name,game.year,game.local?null:game.art||game.capsule])
    if(!node||node.dataset.stamp!==stamp){
      const markup=document.createElement('template')
      markup.innerHTML=card(item)
@@ -440,7 +460,7 @@ function chartVisible(){
 }
 function scheduleChart(){
  clearTimeout(chartTimer)
- if(!onlineCharts||!chartVisible())return
+ if(!onlineStores||!chartVisible())return
  chartTimer=setTimeout(async()=>{
    if(!chartVisible())return
    await steam.refresh()
@@ -463,7 +483,7 @@ function chartWeek(start){
 function showPopular(){
  const box=$('#results'),data=steam.chart
  const week=chartWeek(data.start_date)
- const archived=!onlineCharts||steam.failed||Date.now()>(data.start_date+2*weekSeconds+86400)*1000
+ const archived=!onlineStores||steam.failed||Date.now()>(data.start_date+2*weekSeconds+86400)*1000
  shownChart={...week,archived}
  const title='Сюжетные хиты'
  const rows=data.ranks.map(({appid,rank})=>{
@@ -506,11 +526,12 @@ function search(){
  remainingResults=local.slice(16)
  const more=remainingResults.length?btn('moreResults','Показать ещё · '+remainingResults.length,'','text full'):''
  const live=q.length>1&&!offlineFile
+ const searching=onlineStores?'Поиск в Steam и Microsoft Store…':'Поиск в Microsoft Store…'
  const nothing='В каталоге нет совпадений.'
  const hint='Результаты'
  const status=$('#searchMessage')
  const manual=btn('custom','Добавить вручную','plus','inline')
- box.innerHTML=`<div class="hint">${hint}${manual}</div><div class="matches">${local.slice(0,16).map(result).join('')}${more}<div class="remoteState">${live?'Поиск в Microsoft Store…':!local.length?nothing:''}</div></div>`
+ box.innerHTML=`<div class="hint">${hint}${manual}</div><div class="matches">${local.slice(0,16).map(result).join('')}${more}<div class="remoteState">${live?searching:!local.length?nothing:''}</div></div>`
  box.setAttribute('aria-busy',String(live))
  status.textContent=local.length?hint+' · '+count(local.length):live?'Идёт поиск':nothing
  updateRows()
@@ -518,27 +539,34 @@ function search(){
  const controller=queryRequest=new AbortController()
  searchTimer=setTimeout(async()=>{
    const limit=setTimeout(()=>controller.abort(),9000)
-   try{
-     const found=await discover(q,controller.signal)
+   const presented=[...local]
+   function append(found,finished){
      if(token!==searchToken)return
-     const matches=mergeStoreResults(local,found)
-     // Preserve focus and scrolling when an extra platform arrives after the first paint.
+     const matches=mergeStoreResults(presented,found)
+     for(const g of matches)if(!byId.has(g.id))remote.set(g.id,g)
+     presented.push(...matches)
+     // Keep focus and scroll position when a second platform arrives.
      for(const row of $$('#results .result')){
-       const game=byId.get(row.dataset.id),meta=row.querySelector('small')
+       const game=byId.get(row.dataset.id)||remote.get(row.dataset.id),meta=row.querySelector('small')
        if(game&&meta.textContent!==gameMeta(game)){
          meta.textContent=gameMeta(game)
          delete row.dataset.state
        }
      }
      const message=$('.remoteState')
-     message.insertAdjacentHTML('beforebegin',matches.map(result).join(''))
+     const exact=matches.filter(g=>g.platforms?.includes('s')&&norm(g.name)===norm(q))
+     if(exact.length)box.querySelector('.matches').insertAdjacentHTML('afterbegin',exact.map(result).join(''))
+     message.insertAdjacentHTML('beforebegin',matches.filter(g=>!exact.includes(g)).map(result).join(''))
      updateRows()
-     const total=local.length+matches.length
-     message.textContent=total?'':nothing
-     status.textContent=total?hint+' · '+count(total):nothing
+     if(finished)message.textContent=presented.length?'':nothing
+     if(presented.length||finished)status.textContent=presented.length?hint+' · '+count(presented.length):nothing
+   }
+   try{
+     const found=await discover(q,controller.signal,onlineStores,steam=>append(steam,false))
+     append(found,true)
    }catch{
      if(token!==searchToken)return
-     const text=local.length?'':'Встроенный каталог проверен. Microsoft Store недоступен.'
+     const text=local.length?'':'Встроенный каталог проверен. Поиск в магазинах недоступен.'
      $('.remoteState').textContent=text
      if(text)status.textContent=text
    }finally{
@@ -560,8 +588,9 @@ function addCustom(){
  if(!name)return invalidField('#gameName','Введи название игры.')
  if(year&&!/^[0-9]{4}$/.test(year))return invalidField('#gameYear','Введи год из четырёх цифр.')
  if(board.items.some(i=>entry(i).name.toLowerCase()===name.toLowerCase()&&(!year||entry(i).year===year)))return invalidField('#gameName','Эта игра уже в списке.')
- const id='u'+rand(8)
- remote.set(id,{id,name,year})
+ const exact=localSearch(name).filter(g=>norm(g.name)===norm(name)&&(!year||g.year===year))
+ const id=exact.length===1?exact[0].id:'u'+rand(8)
+ if(!byId.has(id))remote.set(id,{id,name,year})
  closeModal()
  add([id])
  remote.delete(id)
@@ -574,7 +603,7 @@ function add(ids,source){
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
- board.items.unshift(...fresh.map(({id,name,year,art,platforms,genre})=>({id,rank:null,name,year:year||'',...(id.startsWith('x')?{art,platforms,genre}:{} )})))
+ board.items.unshift(...fresh.map(game=>savedItem(game)))
  persist(board);drawBoard()
  if(modal.open){
     $('#addedNote').textContent='Добавлено в «Без оценки» · '+count(fresh.length)
@@ -714,26 +743,43 @@ function gamePlatforms(g){
  const logos=names.split(' · ').map(name=>platformMarks.get(name)||esc(name)).join('')
  return `<span class="systems"><span class="sub sr">${esc(names)}</span><span aria-hidden="true">${logos}</span></span>`
 }
-function gameGenre(g){
- if(board.readonly)return g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
- return `<label class="genre genrePicker"><span>${esc(g.genre||'Указать жанр')}</span>${icon('down',14)}
-  <select id="gameGenre" aria-label="Жанр игры">
-    ${g.genre?'':'<option value="" disabled selected>Указать жанр</option>'}
-    ${genres.map(name=>`<option${name===g.genre?' selected':''}>${esc(name)}</option>`).join('')}
-  </select></label>`
+const mcPlatforms={ПК:'pc',PS1:'playstation',PS4:'playstation-4',PS5:'playstation-5',
+ 'Xbox One':'xbox-one','Xbox 360':'xbox-360','Xbox Series X':'xbox-series-x',Switch:'nintendo-switch','Wii U':'wii-u'}
+function scoreLink(g,loading=false){
+ const platform=g.scorePlatform||'ПК'
+ const reviews=g.userScore?'user-reviews':'critic-reviews'
+ const suffix=mcPlatforms[platform]?reviews+'/?platform='+mcPlatforms[platform]:''
+ const path=g.mc?'game/'+encodeURIComponent(g.mc)+'/'+suffix:'search/'+encodeURIComponent(g.name)+'/'
+ let text=loading?'Ищем Metascore…':'Metacritic · нет данных'
+ if(g.score){
+   const tone=g.score>=75?'positive':g.score>=50?'mixed':'negative'
+   text=`<b class="${tone}">${g.score}</b> <span>Metascore · ${esc(platform)}</span>`
+ }else if(g.userScore){
+   text=`<b class="userScore">${g.userScore.toFixed(1).replace('.',',')}<small>/10</small></b> <span>Игроки Metacritic · ${esc(platform)}</span>`
+ }
+ return `<a class="mc" target="_blank" rel="noopener noreferrer" href="https://www.metacritic.com/${path}">${text} ${icon('external',15)}</a>`
+}
+const canLookup=g=>onlineStores&&!g.score&&!g.userScore&&/^\d+$/.test(catalogId(g))
+async function fetchScore(game){
+ if(!canLookup(game))return
+ const data=await lookupScore(catalogId(game)).catch(()=>null)
+ if(modalState!=='game'||game!==dialogGame)return
+ const link=modal.querySelector('.mc')
+ const focused=document.activeElement===link
+ link.outerHTML=scoreLink({...game,...data})
+ if(focused)modal.querySelector('.mc').focus({preventScroll:true})
 }
 function description(g,heading){
  const banner=bannerURL(g),date=g.date||g.year
  const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??54}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
- const genre=gameGenre(g)
- const score=g.score?`<b class="${g.score>=75?'positive':'mixed'}">${g.score}</b> <span>Metascore<span class="sr"> · ПК (Steam)</span></span>`:'Metacritic'
+ const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
  return `<header class="aboutGame">
   ${image}
   <div class="gameHeading">
    <div class="release">${genre}${esc(date)}</div>
    ${heading}
    <div class="gameSources">${gamePlatforms(g)}
-    <a class="mc" target="_blank" rel="noopener noreferrer" title="${g.score?'Metascore · ПК (Steam)':'Найти на Metacritic'}" href="https://www.metacritic.com/search/${encodeURIComponent(g.name)}/">${score} ${icon('external',15)}</a>
+    ${scoreLink(g,canLookup(g))}
    </div>
   </div>
  </header>${gameText(g)}`
@@ -742,6 +788,7 @@ function details(g){
  dialogGame=g
  popup('game',g.name,heading=>description(g,heading)+`<div id="rating">${rating()}</div>`+related(g))
  refreshRelated()
+ fetchScore(g)
 }
 function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return
@@ -843,20 +890,11 @@ function applyShelf(id,enabled){
  drawBoard()
 }
 modal.addEventListener('change',({target})=>{
- if(modalState==='game'&&!board.readonly&&target.matches('#finished,#gameGenre')){
+ if(modalState==='game'&&!board.readonly&&target.matches('#finished')){
    const item=board.items.find(i=>i.id===dialogGame.id)
    if(!item)return
-   if(target.id==='finished'){
-     if(target.checked)delete item.unfinished
-     else item.unfinished=true
-   }else{
-     if(!genres.includes(target.value))return
-     item.genre=target.value
-     dialogGame=entry(item)
-     $('.genrePicker span').textContent=dialogGame.genre
-     $('.related').innerHTML=relatedGroups(dialogGame)
-     refreshRelated()
-   }
+   if(target.checked)delete item.unfinished
+   else item.unfinished=true
    persist(board)
    drawStats(board)
    return

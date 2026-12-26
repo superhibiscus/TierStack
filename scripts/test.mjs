@@ -11,8 +11,8 @@ function client(compress=true,globals={}){
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
- `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,setTimeout,clearTimeout,...globals})
+ globalThis.returnValue={steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
+ `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,AbortSignal,setTimeout,clearTimeout,...globals})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
  const c=client()
@@ -156,7 +156,7 @@ test('Silent Hill f объединяет издания Steam и Xbox, не см
  }
 })
 test('Совпадение названия и года дополняет платформы, другой релиз остаётся отдельным',()=>{
- const c=client(),game=c.byId.get('230410')
+ const c=client(),game=c.allGames.find(g=>g.platforms==='s'&&g.year&&g.year!=='2026'&&c.allGames.filter(v=>v.name===g.name).length===1)
  const xbox={id:'xABCDEFGHIJKL',name:game.name,year:game.year,platforms:'x'}
  const other={...xbox,id:'xABCDEFGHIJKM',year:'2026'}
  const extra=c.mergeStoreResults([game],[xbox,other])
@@ -388,7 +388,7 @@ test('Жанры и средний балл учитывают только пр
 test('Буквенные ранги не усредняются, свёрнутый график сохраняет все игры и пропуски',()=>{
  editorTest(`
  const b=emptyBoard('ranks')
- b.items=catalog.slice(0,20).map((g,i)=>({id:g.id,genre:genres[i%6],rank:'A'}))
+ b.items=Array.from({length:20},(_,i)=>({id:'u'+String(i).padStart(11,'0'),name:'Игра '+i,genre:genres[i%6],rank:'A'}))
  b.items.push({id:'uabcdefghijk',name:'Тест',rank:'F'})
  const info=boardStats(b),rows=chartRows(info.rows)
  assert.equal(info.average,null)
@@ -401,14 +401,14 @@ test('Буквенные ранги не усредняются, свёрнут�
  assert.doesNotMatch(genreChart(info),/NaN|Infinity/)
  `)
 })
-test('Уточнения жанра и прохождения сохраняются, личная отметка не передаётся по ссылке',async()=>{
+test('Жанр из каталога приоритетнее старого выбора, личная отметка не передаётся по ссылке',async()=>{
  const c=client(),b=c.emptyBoard('ranks')
  b.items=[{id:'620',rank:'A',unfinished:true,genre:'Ужасы'},
    {id:'xABCDEFGHIJKL',rank:'B',name:'Игра Xbox',genre:'Стратегия',platforms:'x'},
    {id:'uabcdefghijk',rank:null,name:'Моя игра',unfinished:true,genre:'<img>'}]
  assert.ok(c.persist(b))
  for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b))]){
-   assert.equal(c.entry(copy.items[0]).genre,'Ужасы')
+   assert.equal(c.entry(copy.items[0]).genre,'Головоломка')
    assert.equal(copy.items[0].unfinished,true)
    assert.equal(c.entry(copy.items[1]).genre,'Стратегия')
    assert.equal(copy.items[2].genre,undefined)
@@ -416,7 +416,7 @@ test('Уточнения жанра и прохождения сохраняют
  }
  const guest=await c.readLink((await c.boardLink(b)).split('#/')[1])
  assert.equal(guest.items[0].unfinished,undefined)
- assert.equal(c.entry(guest.items[0]).genre,'Ужасы')
+ assert.equal(c.entry(guest.items[0]).genre,'Головоломка')
  assert.notEqual(c.byId.get('620').genre,'Ужасы')
 })
 test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
@@ -722,4 +722,126 @@ test('Пример из README открывается и передаёт по �
  assert.equal(snapshot.items.length,24)
  assert.equal(snapshot.readonly,true)
  assert.equal(c.loadBoard(b.id).items.length,29)
+})
+test('Жанр, описание и платформы есть у каждой встроенной игры',()=>{
+ const c=client()
+ for(const g of c.allGames){
+   assert.ok(g.genre?.trim()&&g.description?.trim()&&c.platforms(g),g.name)
+   if(g.score)assert.ok(Number.isInteger(g.score)&&g.score>=1&&g.score<=100)
+   if(g.userScore)assert.ok(!g.score&&g.userScore>0&&g.userScore<=10)
+ }
+ const titles=[
+  ['541570','Ужасы',['Sally Face','Sully Face','Салли Фейс','Sally Face - Episode One']],
+  ['1971870','Файтинг',['Mortal Kombat 1','МК 1','мортал комбат 1']],
+  ['1282150','Платформер',['SpongeBob SquarePants: The Cosmic Shake','Губка Боб The Cosmic Shake']]
+ ]
+ for(const [id,genre,names] of titles){
+   for(const name of names)assert.equal(c.localSearch(name)[0].id,id,name)
+   const game=c.byId.get(id)
+   assert.equal(game.genre,genre)
+   assert.equal(c.platforms(game),'Steam · PlayStation · Xbox · Nintendo')
+   for(const code of game.msIds){
+     const ms={id:'x'+code,name:game.name,platforms:'x',genre:'Приключения'}
+     assert.equal(c.catalogId(ms),id)
+     assert.equal(c.entry(ms).genre,genre)
+     assert.equal(c.mergeStoreResults([game],[ms]).length,0)
+   }
+ }
+})
+test('Миграция учитывает и название, и ID. Отдельные релизы не теряются',()=>{
+ const c=client(),b=c.emptyBoard('points')
+ b.items=[{id:'530320',name:'Sally Face',rank:null},{id:'1430590',name:'SpongeBob SquarePants: The Cosmic Shake',rank:null}]
+ assert.equal(c.cleanBoard(b).items.map(i=>i.id).join(','),'541570,1282150')
+ assert.throws(()=>c.cleanBoard({...b,items:[b.items[0],b.items[0]]}))
+ b.items[0].name='Wandersong'
+ b.items[1].name='Другая игра'
+ assert.equal(c.cleanBoard(b).items.map(i=>i.id).join(','),'530320,1430590')
+ b.items[0].name='Sally Face'
+ b.items.push({id:'541570',rank:null})
+ assert.equal(c.cleanBoard(b).items.length,3)
+})
+test('Metascore и оценка игроков подписаны раздельно, видна платформа',()=>{
+ editorTest(`
+  assert.match(scoreLink(byId.get('1971870')),/>82<.*Metascore · ПК/)
+  assert.match(scoreLink(byId.get('1282150')),/>71<.*Metascore · ПК/)
+  assert.match(scoreLink(byId.get('631510')),/>60<.*Metascore · PS4/)
+  const users=scoreLink(byId.get('541570'))
+  assert.match(users,/8,0.*Игроки Metacritic · ПК/)
+  assert.doesNotMatch(users,/Metascore/)
+  assert.doesNotMatch(description(byId.get('1971870'),'MK'),/<select/)
+ `)
+})
+const gameFixture={id:99999991,name:'Fixture',item_type:0,type:0,success:1,visible:true,tagids:[19,1743,3859],
+ basic_info:{short_description:'Краткое описание'},assets:{library_capsule:'a'.repeat(40)+'/library_capsule.jpg'},
+ release:{steam_release_date:1672531200}}
+test('Новые релизы Steam работают без Microsoft, жанр и данные переживают экспорт и перезапуск',async()=>{
+ const c=client(true,{fetch:async(url,params)=>{
+  if(url.startsWith('https://'))throw Error('offline')
+  assert.ok(url.startsWith('catalog/steam/search?'))
+  assert.equal(params.credentials,'omit')
+  const query=JSON.parse(decodeURIComponent(url.split('=')[1]))
+  assert.equal(query.search_term,'Fixture')
+  assert.equal(query.context.language,'russian')
+  return Response.json({response:{store_items:[gameFixture,{...gameFixture,type:4}]}})
+ }})
+ const games=await c.discover('Fixture',new AbortController().signal,true)
+ assert.equal(games.length,1)
+ const g=games[0]
+ assert.equal(g.genre,'Файтинг')
+ assert.equal(c.steamGenre([1742,1721,492,1667]),'Ужасы')
+ assert.equal(c.steamGenre([5395,5350,1625,19]),'Платформер')
+ assert.equal(c.steamGenre([]),'')
+ const ms={id:'xABCDEFGHIJKL',platforms:'x',name:g.name,year:g.year}
+ assert.equal(c.mergeStoreResults([],games.concat(ms)).length,1)
+ const b=c.emptyBoard('points')
+ b.items=[c.savedItem(g,'2')]
+ assert.ok(c.persist(b))
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b))]){
+   const [card]=copy.items
+   assert.equal(c.platforms(card),'Steam · Xbox')
+   assert.equal(card.description,gameFixture.basic_info.short_description)
+   assert.equal(card.date,'01.01.2023')
+   assert.equal(card.genre,'Файтинг')
+   assert.ok(c.coverURL(card).endsWith(g.capsule))
+ }
+ b.items[0].capsule='../../other.png'
+ b.items[0].hero='https://invalid.test/'
+ b.items[0].score=100
+ const [safe]=c.cleanBoard(b).items
+ assert.equal(safe.capsule,undefined)
+ assert.equal(safe.hero,undefined)
+ assert.equal(safe.score,undefined)
+})
+test('Steam недоступен, поиск Microsoft Store продолжает работать',async()=>{
+ const c=client(true,{fetch:async url=>{
+   if(url.startsWith('catalog/'))throw Error('offline')
+   const code='ABCDEFGHIJKL'
+   if(url.includes('autosuggest'))return Response.json({Results:[{Products:[{ProductId:code,Type:'Game'}]}]})
+   return Response.json({Products:[{ProductId:code,ProductType:'Game',LocalizedProperties:[{ProductTitle:'Fixture'}],Properties:{Category:'Strategy'}}]})
+ }})
+ const [g]=await c.discover('Fixture',new AbortController().signal,true)
+ assert.equal(g.genre,'Стратегия')
+ assert.equal(g.id,'xABCDEFGHIJKL')
+})
+test('Дозагрузка по ID не отправляет личные поля. Оценка берётся только у нужной игры',async()=>{
+ let requests=0
+ const c=client(true,{fetch:async url=>{
+   requests++
+   if(url.startsWith('catalog/steam/items?')){
+     assert.equal(JSON.stringify(JSON.parse(decodeURIComponent(url.split('=')[1])).ids),'[{"appid":99999991}]')
+     assert.ok(!decodeURIComponent(url).includes('Private'))
+     return Response.json({response:{store_items:[gameFixture]}})
+   }
+   assert.equal(url,'catalog/steam/details?appids=99999991&filters=metacritic&cc=us')
+   return Response.json({'99999991':{success:true,data:{metacritic:{score:68}}},'99999990':{success:true,data:{metacritic:{score:75}}}})
+ }})
+ const items=[{id:'99999991',rank:'S',name:'Private'},{id:'620',rank:'B'},{id:'uabcdefghijk',rank:null,name:'Private'}]
+ let count=0
+ await c.restoreMetadata(items,new AbortController().signal,changed=>count+=changed.length)
+ assert.equal(count,1)
+ assert.equal(items[0].genre,'Файтинг')
+ assert.equal(items[0].rank,'S')
+ assert.equal((await c.lookupScore('99999991')).score,68)
+ assert.equal((await c.lookupScore('99999991')).score,68)
+ assert.equal(requests,2)
 })
