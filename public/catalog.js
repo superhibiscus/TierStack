@@ -1931,5 +1931,24 @@ const catalog = [
   "art": "https://upload.wikimedia.org/wikipedia/en/a/a5/Resident_Evil_3_Cover.jpg",
   "description": "Джилл Валентайн пытается бежать из города, пока её преследует Немезис.",
   "local": true
+ },
+ {
+  "id": "3768760",
+  "name": "007 First Light",
+  "year": "2026",
+  "platforms": "spxn",
+  "genre": "Приключения",
+  "series": "",
+  "alias": "агент 007,агент 007 first light,агент 007 ферст лайт,агент 007 фёрст лайт,007 фирст лайт,007 первый свет,агент 007 первый свет,agent 007 first light,James Bond 007 First Light,Джеймс Бонд 007,Бонд 007",
+  "msIds": [
+   "9PN198B459VB",
+   "9NPF9F0DCVKS",
+   "9N7MVHHLZJWG",
+   "9PL3KW681MSD"
+  ],
+  "description": "Молодой Джеймс Бонд вступает в программу подготовки агентов МИ-6. Чтобы заслужить номер 007, ему придётся полагаться на скрытность, импровизацию и шпионские гаджеты.",
+  "date": "27 мая 2026 г.",
+  "score": 84,
+  "local": true
  }
 ];

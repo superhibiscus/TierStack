@@ -15,7 +15,7 @@ const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'
    if(name==='catalog.js')return inline('const catalog='+JSON.stringify(games))
    let s=read(name)
    if(name==='app.js')s=s.replace("const offlineFile=location.protocol==='file:'","const offlineFile=true")
-   if(name==='api.js')s=s.replace(/const coverURL=.+/,'const coverURL=g=>g.local?g.art:byId.get(g.id)?.art||directCover(g)')
+   if(name==='api.js')s=s.replace(/const coverURL=.+/,'const coverURL=g=>g.local?g.art:byId.get(g.coverId||g.id)?.art||directCover(g)')
    return inline(s)
  })
 write(process.argv[2]||"TierStack.html","<!-- "+read("fonts/OFL.txt").replaceAll("--","–")+" -->\n"+copy.replace(/(<script>const catalog=[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4"))

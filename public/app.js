@@ -324,7 +324,7 @@ function drawBoard(){
  showSync(board)
 }
 function updateRows(){
- const index=new Map(board.items.map(i=>[i.id,i]))
+ const index=new Map(board.items.map(i=>[catalogId(i),i]))
  for(const row of $$('.result')){
    const item=index.get(row.dataset.id)
    const marker=row.querySelector('.marker')
@@ -340,8 +340,11 @@ function updateRows(){
    row.setAttribute('aria-disabled',String(Boolean(item)))
  }
 }
+function gameMeta(g){
+ return [g.year,platforms(g)].filter(Boolean).join(' · ')
+}
 function result(g){
- return `<button class="result" data-action="add" ${attr(g.id)}>${art(g)}<span class="meta"><b>${esc(g.name)}</b><small>${esc([g.year,platforms(g)].filter(Boolean).join(' · '))}</small></span><i class="marker"></i></button>`
+ return `<button class="result" data-action="add" ${attr(g.id)}>${art(g)}<span class="meta"><b>${esc(g.name)}</b><small>${esc(gameMeta(g))}</small></span><i class="marker"></i></button>`
 }
 function moreResults(){
  const trigger=$('[data-action=moreResults]')
@@ -378,12 +381,15 @@ function search(){
    try{
      const found=await discover(q,controller.signal)
      if(token!==searchToken)return
-     const included=new Set(allGames.map(g=>norm(g.name)))
-     const matches=found.filter(g=>{
-       const name=norm(g.name)
-       if(!name||included.has(name))return false
-       included.add(name);return true
-     })
+     const matches=mergeStoreResults(local,found)
+     // Preserve focus and scrolling when an extra platform arrives after the first paint.
+     for(const row of $$('#results .result')){
+       const game=byId.get(row.dataset.id),meta=row.querySelector('small')
+       if(game&&meta.textContent!==gameMeta(game)){
+         meta.textContent=gameMeta(game)
+         delete row.dataset.state
+       }
+     }
      const message=$('.remoteState')
      message.insertAdjacentHTML('beforebegin',matches.map(result).join(''))
      updateRows()
@@ -424,7 +430,7 @@ function addCustom(){
  settle(id)
 }
 function add(ids,source){
- const fresh=ids.filter(id=>!board.items.some(i=>i.id===id)).map(id=>byId.get(id)||remote.get(id)).filter(Boolean)
+ const fresh=ids.filter(id=>!board.items.some(i=>catalogId(i)===id)).map(id=>byId.get(id)||remote.get(id)).filter(Boolean)
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
@@ -487,11 +493,11 @@ function refreshRating(selector){
  focus?.focus({preventScroll:true})
 }
 function series(g){
- return g.series?allGames.filter(v=>v.series===g.series&&v.id!==g.id).sort((a,b)=>a.year-b.year):[]
+ return g.series?allGames.filter(v=>v.series===g.series&&v.id!==catalogId(g)).sort((a,b)=>a.year-b.year):[]
 }
 function related(g){
  if(board.readonly)return ''
- const similar=allGames.filter(i=>g.genre&&i.genre===g.genre&&i.id!==g.id&&(!g.series||g.series!==i.series)).slice(0,7)
+ const similar=allGames.filter(i=>g.genre&&i.genre===g.genre&&i.id!==catalogId(g)&&(!g.series||g.series!==i.series)).slice(0,7)
  const family=series(g)
  return `<div class="related"><details><summary>Похожие игры ${icon('down')}</summary>${similar.length?similar.map(result).join(''):'Нет данных о похожих играх'}</details>
  <details><summary>Игры серии ${icon('down')}</summary><div id="seriesBody">${family.length?'':'Нет данных о других играх серии'}</div></details><div role="status" id="addedNote"></div></div>
@@ -501,7 +507,7 @@ function refreshRelated(){
  if(!dialogGame||!$('#seriesBody'))return
  const games=series(dialogGame)
  if(games.length){
-   const has=g=>board.items.some(i=>i.id===g.id)
+   const has=g=>board.items.some(i=>catalogId(i)===g.id)
    const checked=new Set($$('.family :checked').map(i=>i.value))
    const position=$('.family')?.scrollTop||0
    const focused=$('#seriesBody').contains(document.activeElement)?document.activeElement:null

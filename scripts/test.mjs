@@ -11,7 +11,7 @@ function client(compress=true){
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
+ globalThis.returnValue={emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
  `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{})})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
@@ -27,6 +27,38 @@ test('Русский и английский поиск, отдельные ре
  assert.ok(c.localSearch('Warframe').some(g=>g.id==='230410'))
  for(const g of c.allGames)assert.equal(c.cleanBoard({mode:'points',title:'Игры',items:[{id:g.id,rank:'1'}]}).items[0].id,g.id)
  for(const x of c.catalog)assert.equal(file('public/covers/'+x.id+'.webp').subarray(8,12).toString(),'WEBP')
+})
+test('007 First Light объединяет магазины и узнаёт старые карточки Xbox',async()=>{
+ const c=client(),game=c.byId.get('3768760')
+ for(const q of ['007','007 First Light','Агент 007 First Light','агент 007','агент 007 фёрст лайт','джеймс бонд','First Light']){
+  assert.equal(c.localSearch(q)[0]?.id,game.id,q)
+ }
+ assert.equal(c.platforms(game),'Steam · PlayStation · Xbox · Nintendo')
+ const store=game.msIds.map(code=>({id:'x'+code,name:'007 First Light',platforms:'x',year:'2026'}))
+ assert.equal(c.mergeStoreResults([game],store).length,0)
+ assert.equal(c.mergeStoreResults([],store).length,1)
+ const b=c.emptyBoard('ranks')
+ b.items=[{...store[1],rank:'S'}]
+ c.persist(b)
+ const link=await c.boardLink(b)
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b)),await c.readLink(link.split('#/')[1])]){
+  const item=copy.items[0],detail=c.entry(item)
+  assert.equal(item.rank,'S')
+  assert.equal(detail.id,store[1].id)
+  assert.equal(c.catalogId(item),game.id)
+  assert.equal(c.coverURL(detail),'covers/3768760.webp')
+  assert.equal(c.platforms(detail),c.platforms(game))
+ }
+})
+test('Совпадение названия и года дополняет платформы, другой релиз остаётся отдельным',()=>{
+ const c=client(),game=c.byId.get('230410')
+ const xbox={id:'xABCDEFGHIJKL',name:game.name,year:game.year,platforms:'x'}
+ const other={...xbox,id:'xABCDEFGHIJKM',year:'2026'}
+ const extra=c.mergeStoreResults([game],[xbox,other])
+ assert.equal(extra.length,1)
+ assert.equal(extra[0].id,other.id)
+ assert.equal(c.platforms(game),'Steam · Xbox')
+ assert.equal(c.platforms(c.entry(xbox)),'Steam · Xbox')
 })
 for(const mode of ['points','ranks'])test('Личный список, ссылка и перенос · '+mode,async()=>{
  const author=client(),friend=client()
@@ -241,7 +273,7 @@ test('Игры одного названия различимы по году, �
    querySelector(k){return {textContent:k==='b'?'Resident Evil 4':year}}
  }))
  const run=runInNewContext(component('function updateRows','function result(')+';updateRows',{
-   $$:()=>rows,board:{items:[{id:'2005',rank:'S'}]},icon:()=>'',esc:s=>s
+   $$:()=>rows,catalogId:i=>i.id,board:{items:[{id:'2005',rank:'S'}]},icon:()=>'',esc:s=>s
  })
  run()
  assert.deepEqual(labels,['На полке S · Resident Evil 4 · 2005','Добавить · Resident Evil 4 · 2023'])

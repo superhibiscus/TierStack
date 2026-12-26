@@ -7,13 +7,47 @@ const base64url=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,''
 const rand=n=>base64url(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))))
 const ranks=b=>b.mode==='ranks'?['S','A','B','C','D','F']:['10','9','8','7','6','5','4','3','2','1']
 const emptyBoard=mode=>({id:rand(10),mode,title:'Мой тир-лист',items:[],modified:Date.now()})
-const entry=i=>byId.get(i.id)||remote.get(i.id)||i
 const msImage=url=>typeof url==='string'&&/^https:\/\/store-images\.s-microsoft\.com\/image\/apps\.[\w.-]{8,500}$/.test(url)
 const directCover=g=>/^\d+$/.test(g.id)?'https://cdn.cloudflare.steamstatic.com/steam/apps/'+g.id+'/library_600x900.jpg':msImage(g.art)?g.art+'?w=400&h=600':''
-const coverURL=g=>g.local?'covers/'+g.id+'.webp':byId.get(g.id)?.art||directCover(g)
+const coverURL=g=>g.local?'covers/'+(g.coverId||g.id)+'.webp':byId.get(g.coverId||g.id)?.art||directCover(g)
 const platforms=g=>Object.entries({s:'Steam',m:'Microsoft Store',c:'ПК',p:'PlayStation',x:'Xbox',n:'Nintendo'}).filter(([k])=>g.platforms?.includes(k)).map(([,v])=>v).join(' · ')
 const norm=v=>(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
 const names=allGames.map(g=>[g.name,...(g.alias||'').split(',')].map(norm).filter(Boolean))
+// Prefer verified store IDs. Only infer a match for a unique title AND release year.
+const msProducts=new Map()
+const releases=new Map()
+const releaseKey=g=>norm(g.name)+'|'+g.year
+for(const g of allGames){
+  for(const id of g.msIds||[])msProducts.set('x'+id,g)
+  if(!g.year)continue
+  const key=releaseKey(g)
+  releases.set(key,releases.has(key)?null:g)
+}
+function storeMatch(g){
+  if(!g.id.startsWith('x'))return
+  return msProducts.get(g.id)||(g.year&&releases.get(releaseKey(g)))||undefined
+}
+const catalogId=i=>storeMatch(i)?.id||i.id
+function entry(i){
+  const game=storeMatch(i)
+  // Older lists still use the Microsoft ID for drag, rating, sharing and removal.
+  if(game)return {...game,id:i.id,coverId:game.id,name:i.name||game.name,
+    art:game.art||i.art,platforms:game.platforms+(i.platforms||'')}
+  return byId.get(i.id)||remote.get(i.id)||i
+}
+function mergeStoreResults(local,found){
+  const seen=new Set(local.map(g=>g.id)),titles=new Set(),extras=[]
+  for(const item of found){
+    const game=storeMatch(item)||item
+    if(game!==item&&!game.platforms.includes(item.platforms))game.platforms+=item.platforms
+    const key=releaseKey(game)
+    if(seen.has(game.id)||titles.has(key))continue
+    seen.add(game.id)
+    titles.add(key)
+    extras.push(game)
+  }
+  return extras
+}
 function localSearch(q){
   const n=norm(q)
   if(!n)return []
