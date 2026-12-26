@@ -476,18 +476,65 @@ test('Клавиатура, импорт и добавление игр',()=>{
  assert.match(source,/aria-pressed=/)
  assert.match(source,/aria-label="Скачать PNG"/)
 })
-test('Финальная полка определяется местом отпускания',()=>{
+test('Создание сразу открывает выбор шкалы, инструкция вызывается отдельно',()=>{
+ editorTest(`
+ let shown
+ popup=(kind,title,html)=>{shown={kind,html}}
+ selected='ranks'
+ act({dataset:{action:'start'}})
+ assert.equal(shown.kind,'choose')
+ assert.equal(selected,'')
+ assert.match(shown.html,/data-id="points"/)
+ assert.match(shown.html,/data-id="ranks"/)
+ assert.match(shown.html,/data-action="create" disabled/)
+ assert.doesNotMatch(shown.html,/steps|Далее|Назад/)
+ act({dataset:{action:'tutorial'}})
+ assert.match(shown.html,/class="steps"/)
+ assert.match(shown.html,/data-action="start"/)
+ act({dataset:{action:'help'}})
+ assert.match(shown.html,/class="steps"/)
+ assert.doesNotMatch(shown.html,/data-action="start"/)
+ `)
+})
+test('Перенос между полками учитывает точку отпускания, начало и конец ряда',()=>{
  const motion=file('public/motion.js','utf8')
- const card={getBoundingClientRect:()=>({left:50,width:70,top:10,bottom:120})}
- const zone={querySelectorAll:()=>[card]}
- const land=runInNewContext(motion.slice(motion.indexOf('function targetAt('),motion.indexOf('function track('))+';targetAt',{
+ const card={offsetLeft:50,offsetWidth:70,offsetTop:10,offsetHeight:110}
+ const zone={querySelector:()=>null,querySelectorAll:()=>[card],scrollTop:0,scrollLeft:0,getBoundingClientRect:()=>({top:0,left:0})}
+ const target=runInNewContext(motion.slice(motion.indexOf('function dropIndex('),motion.indexOf('function clearPreview('))+';targetAt',{
    document:{elementFromPoint:(x,y)=>y<0?null:{closest:()=>zone}}
  })
- assert.equal(land({x:57,y:30}).before,card)
- assert.equal(land({x:105,y:30}).before,undefined)
- assert.equal(land({x:57,y:-1}).zone,undefined)
+ const land=(x,y)=>target({x,y,card:{}})
+ assert.equal(land(57,30).before,card)
+ assert.equal(land(105,30).before,undefined)
+ assert.equal(land(57,-1).zone,undefined)
+ zone.querySelectorAll=()=>[]
+ assert.equal(land(57,30).index,0)
 })
-
+test('Позиция в ряду с переносом строк совпадает с итогом после сохранения',()=>{
+ editorTest(`
+ const lane={querySelector:()=>null,scrollTop:10,scrollLeft:0,getBoundingClientRect:()=>({top:30,left:20})}
+ const cards=catalog.slice(0,7).map((g,i)=>({parentElement:lane,dataset:{id:g.id},
+   offsetTop:Math.floor(i/3)*130,offsetLeft:i%3*90,offsetWidth:80,offsetHeight:120}))
+ lane.querySelectorAll=()=>cards
+ document.elementFromPoint=()=>({closest:()=>lane})
+ drawBoard=()=>{}
+ for(let from=0;from<cards.length;from++){
+   for(let index=0;index<cards.length;index++){
+     board=emptyBoard('ranks')
+     board.items=cards.map(n=>({id:n.dataset.id,rank:'A'}))
+     const dest=cards[index]
+     const drop=targetAt({card:cards[from],x:dest.offsetLeft+60,y:dest.offsetTop+80})
+     assert.equal(drop.index,index)
+     const id=cards[from].dataset.id
+     move(id,'A',drop.before?.dataset.id)
+     const expected=cards.map(c=>c.dataset.id)
+     expected.splice(from,1)
+     expected.splice(index,0,id)
+     assert.deepEqual(loadBoard(board.id).items.map(g=>g.id),expected)
+   }
+ }
+ `)
+})
 test('Render публикует только статические файлы без окружения',()=>{
  const yaml=file('render.yaml','utf8')
  assert.match(yaml,/runtime: static/)

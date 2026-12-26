@@ -29,51 +29,107 @@ document.addEventListener('pointerdown',()=>{suppress=false},true)
 editor.addEventListener('pointerdown',e=>{
  const card=e.target.closest('.card')
  if(!card||e.button!==0||board?.readonly||!e.isPrimary||drag)return
- const r=card.getBoundingClientRect()
- drag={card,id:card.dataset.id,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,r,ptr:e.pointerId}
- if(e.pointerType==='touch')drag.timer=setTimeout(beginDrag,220)
+ const x=e.clientX,y=e.clientY
+ drag={card,id:card.dataset.id,sx:x,sy:y,x,y,ptr:e.pointerId,touch:e.pointerType==='touch'}
+ if(drag.touch)drag.timer=setTimeout(beginDrag,220)
 })
 function beginDrag(){
  if(!drag||drag.ghost)return
  const d=drag
- d.ghost=d.card.cloneNode(true)
- d.ghost.classList.add('ghost')
- d.ghost.removeAttribute('data-action')
- d.ghost.inert=true
- d.ghost.setAttribute('aria-hidden','true')
- Object.assign(d.ghost.style,{width:d.r.width+'px',height:d.r.height+'px',left:'0',top:'0'})
- document.body.append(d.ghost)
+ d.ghost=d.card.querySelector('.art').cloneNode(true)
+ d.ghost.classList.add('ghost','held')
+ d.badge=document.createElement('span')
+ d.badge.className='dropBadge'
+ d.badge.setAttribute('aria-hidden','true')
+ document.body.append(d.ghost,d.badge)
  d.card.classList.add('lifted')
  document.body.classList.add('dragging')
- position()
- d.frame=requestAnimationFrame(track)
+ track()
 }
-function position(){
- const d=drag
- d.ghost.style.transform=`translate3d(${d.x-d.dx}px,${d.y-d.dy}px,0)`+(reduced.matches?'':' rotate(3deg) scale(1.045)')
+function position(d){
+ const x=Math.min(innerWidth-76,Math.max(8,d.x+(d.touch?-32:16)))
+ const y=Math.min(innerHeight-123,Math.max(8,d.y-(d.touch?148:76)))
+ d.ghost.style.transform=`translate3d(${x}px,${y}px,0)`+(reduced.matches?'':' rotate(4deg)')
+ d.badge.style.transform=`translate3d(${x+32}px,${y+87}px,0) translateX(-50%)`
 }
-// Read the release point one last time, even when pointerup precedes the next frame.
+// Measure layout slots, never the translated covers. Crossing a card can't
+// move its own hit target. A wrapped row has its own first and last slots.
+function dropIndex(slots,x,y,sorting){
+ if(!slots.length)return 0
+ let start=0
+ for(let i=0;i<slots.length;i++){
+   const here=slots[i],next=slots[i+1]
+   if(next&&next.top===here.top)continue
+   if(next&&y>=(here.top+here.height+next.top)/2){start=i+1;continue}
+   for(let j=start;j<=i;j++){
+     const slot=slots[j]
+     const edge=sorting&&j<i?(slot.left+slot.width+slots[j+1].left)/2:slot.left+slot.width/2
+     if(x<edge)return j
+   }
+   return sorting?i:i+1
+ }
+}
 function targetAt(d){
  const zone=document.elementFromPoint(d.x,d.y)?.closest('.drop')
- let before
- if(zone){
-   for(const node of zone.querySelectorAll('.card')){
-     if(node===d.card)continue
-     const r=node.getBoundingClientRect()
-     if(d.y<r.top||d.y<r.bottom&&d.x<r.left+r.width*.5){before=node;break}
+ if(!zone)return {}
+ const lane=zone.querySelector('.lane')||zone
+ const slots=d.zone===zone?d.slots:Array.from(lane.querySelectorAll('.card'),node=>({
+   node,left:node.offsetLeft,top:node.offsetTop,width:node.offsetWidth,height:node.offsetHeight
+ }))
+ const rect=lane.getBoundingClientRect(),sorting=lane===d.card.parentElement
+ const index=dropIndex(slots,d.x-rect.left+lane.scrollLeft,d.y-rect.top+lane.scrollTop,sorting)
+ const from=sorting?slots.findIndex(s=>s.node===d.card):-1
+ const before=slots[from>=0&&index>=from?index+1:index]?.node
+ return {zone,slots,from,index,before}
+}
+function clearPreview(d){
+ d.zone?.classList.remove('over')
+ d.marker?.classList.remove('insertBefore','insertAfter')
+ d.marker=null
+ for(const el of d.shifted||[])el.style.removeProperty('transform')
+ d.shifted=[]
+ d.card.removeAttribute('data-position')
+}
+function preview(d,target){
+ const {zone,slots,from,index,before}=target
+ if(zone===d.zone&&index===d.index)return
+ clearPreview(d)
+ Object.assign(d,{zone,slots,index})
+ if(!zone){d.badge.hidden=true;return}
+ zone.classList.add('over')
+ const rank=zone.dataset.rank
+ d.badge.hidden=false
+ d.badge.textContent=(rank?rank+' · ':'')+'№ '+(index+1)
+ if(from>=0){
+   // Move neighbours into the vacated slot without changing the saved order.
+   for(let i=Math.min(index,from);i<=Math.max(index,from);i++){
+     const item=slots[i],dest=slots[i===from?index:i+Math.sign(from-index)]
+     item.node.style.transform=`translate3d(${dest.left-item.left}px,${dest.top-item.top}px,0)`
+     d.shifted.push(item.node)
    }
+   d.card.dataset.position='№ '+(index+1)
+ }else if(slots.length){
+   // A line keeps a full destination shelf from rewrapping under the pointer.
+   d.marker=before||slots.at(-1).node
+   d.marker.classList.add(before?'insertBefore':'insertAfter')
  }
- return {zone,before}
 }
 function track(){
  const d=drag
  if(!d)return
  d.frame=null
- const step=d.y<68?-14:d.y>innerHeight-68?14:0
- const {zone,before}=targetAt(d)
- position()
- if(zone!==d.zone){d.zone?.classList.remove('over');zone?.classList.add('over');d.zone=zone}
- if(d.before!==before){d.before?.classList.remove('insert');before?.classList.add('insert');d.before=before}
+ const target=targetAt(d)
+ position(d)
+ preview(d,target)
+ // Continue scrolling at the edge even when a finger stops moving.
+ const tray=target.zone?.matches('.tray')?target.zone:null
+ if(tray){
+   const r=tray.getBoundingClientRect(),top=tray.scrollTop
+   if(d.y<r.top+28)tray.scrollTop-=9
+   else if(d.y>r.bottom-28)tray.scrollTop+=9
+   if(tray.scrollTop!==top)return
+ }
+ const step=d.y<56?-12:d.y>innerHeight-56?12:0
  if(step)window.scrollBy(0,step)
 }
 function requestTrack(){
@@ -84,12 +140,12 @@ window.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.ptr)return
  drag.x=e.clientX;drag.y=e.clientY
  if(!drag.ghost&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>5){
-   if(e.pointerType==='touch'){clearTimeout(drag.timer);drag=null;return}
+   if(drag.touch){clearTimeout(drag.timer);drag=null;return}
    beginDrag()
  }
  requestTrack()
 })
-window.addEventListener('touchmove',e=>{if(drag?.ghost)e.preventDefault()},{passive:false})
+window.addEventListener('touchmove',e=>{if(drag?.ghost&&e.cancelable)e.preventDefault()},{passive:false})
 function finish(cancel,event){
  const d=drag;drag=null
  if(!d)return
@@ -97,16 +153,17 @@ function finish(cancel,event){
  suppress=true;setTimeout(()=>suppress=false,80)
  cancelAnimationFrame(d.frame)
  const r=d.ghost.getBoundingClientRect()
+ // pointerup can arrive before the scheduled animation frame.
  const target=cancel?null:targetAt({...d,x:event.clientX,y:event.clientY})
- d.ghost.remove()
- document.body.classList.remove('dragging')
+ d.ghost.remove();d.badge.remove()
+ clearPreview(d)
  d.card.classList.remove('lifted')
- d.zone?.classList.remove('over');d.before?.classList.remove('insert')
  if(target?.zone&&board&&!board.readonly){
    const rank=target.zone.dataset.rank||null
-   move(d.id,rank,target.before?.dataset.id)
-   $('#searchMessage').textContent=rank?'Игра на полке '+rank:'Оценка снята'
+   if(target.index!==target.from)move(d.id,rank,target.before?.dataset.id)
+   $('#searchMessage').textContent=(rank?'Полка '+rank:'Без оценки')+' · Позиция '+(target.index+1)
  }
+ document.body.classList.remove('dragging')
  settle(d.id,r)
 }
 document.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation()}},true)
@@ -114,5 +171,6 @@ window.addEventListener('pointerup',e=>{if(drag?.ptr===e.pointerId)finish(false,
 window.addEventListener('hashchange',()=>finish(true))
 window.addEventListener('pointercancel',()=>finish(true))
 window.addEventListener('blur',()=>finish(true))
+window.addEventListener('resize',()=>finish(true))
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finish(true)})
 editor.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()})

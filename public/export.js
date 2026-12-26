@@ -26,15 +26,28 @@ async function exportPNG(b,button){
    ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()
   }
   const fg=light?'#101015':'#fff'
-  const text=(s,x,y,sz,width,color=fg,align='left')=>{
-    ctx.font=`600 ${sz}px Onest, Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign=align
+  const text=(s,x,y,sz,width,color=fg,align='left',font='Onest')=>{
+    ctx.font=`600 ${sz}px ${font}, Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign=align
     let label=s
     while(label.length>1&&ctx.measureText(label).width>width)label=label.slice(0,-2)+'…'
     ctx.fillText(label,x,y)
   }
+  const logo=$('.brand img')
+  await Promise.allSettled([document.fonts.load('600 68px Unbounded'),logo.decode()])
+  if(logo.naturalWidth){
+    ctx.save()
+    ctx.font='600 44px Unbounded, Onest, Arial, sans-serif'
+    const x=2496-ctx.measureText('TierStack').width-91
+    ctx.drawImage(logo,x,51,74,74)
+    ctx.globalCompositeOperation='source-in'
+    box(x,51,74,74,0,fg)
+    ctx.restore()
+  }
+  ctx.globalCompositeOperation='destination-over'
   box(0,0,c.width,c.height,0,light?'#fafafa':'#060608')
-  text(snapshot.title,65,112,68,1980)
-  text('TierStack',2496,105,46,360,fg,'right')
+  ctx.globalCompositeOperation='source-over'
+  text(snapshot.title,65,112,68,1980,fg,'left','Unbounded, Onest')
+  text('TierStack',2496,105,44,360,fg,'right','Unbounded, Onest')
   let top=166
   for(let ix=0;ix<levels.length;ix++){
     const height=heights[ix],games=rows[ix]

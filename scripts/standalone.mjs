@@ -3,8 +3,8 @@ import {readFileSync as file,writeFileSync as write} from 'node:fs'
 const root='public/'
 const read=p=>file(root+p,'utf8')
 const embed=(p,type='image/webp')=>'data:'+type+';base64,'+file(root+p,'base64')
-const page=read('index.html').replaceAll('logo.svg',embed('logo.svg','image/svg+xml')).replace('pad.webp',embed('pad.webp'))
-const styles=read('style.css').replace(/fonts\/onest-\w+\.woff2/g,name=>embed(name,'font/woff2')).replace('url(wave.svg)','url('+embed('wave.svg','image/svg+xml')+')')
+const page=read('index.html').replace(/(?:logo|favicon)\.svg/g,name=>embed(name,'image/svg+xml')).replace('pad.webp',embed('pad.webp'))
+const styles=read('style.css').replace(/fonts\/[\w-]+\.woff2/g,name=>embed(name,'font/woff2')).replace('url(wave.svg)','url('+embed('wave.svg','image/svg+xml')+')')
 const games=JSON.parse(read('catalog.js').slice('const catalog = '.length).trim().slice(0,-1))
 for(const game of games){
  game.art=embed('covers/'+game.id+'.webp')
@@ -21,4 +21,4 @@ const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'
    if(name==='api.js')s=s.replace(/const coverURL=.+/,'const coverURL=g=>g.local?g.art:byId.get(g.coverId||g.id)?.art||directCover(g)')
    return inline(s)
  })
-write(process.argv[2]||"TierStack.html","<!-- "+read("fonts/OFL.txt").replaceAll("--","–")+" -->\n"+copy.replace(/(<script>const catalog=[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4"))
+write(process.argv[2]||"TierStack.html","<!-- "+(read("fonts/OFL.txt")+"\n"+read("fonts/unbounded-OFL.txt")).replaceAll("--","–")+" -->\n"+copy.replace(/(<script>const catalog=[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4"))

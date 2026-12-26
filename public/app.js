@@ -57,12 +57,11 @@ function popup(kind,title,html){
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
  modal.className=kind==='game'?'gameDialog':''
- const step=['start','choose'].indexOf(kind)+1
  const heading=`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
  const content=typeof html==='function'?html(heading):heading+html
  const close=circle('close','close','Закрыть','id="dismiss"')
  const controls=kind==='game'?`<div class="gameBar"><span aria-hidden="true">${esc(title)}</span>${close}</div>`:close
- modal.innerHTML=`<div class="dialogBody">${controls}${step?`<div class="wizardStep">Шаг ${step} из 2</div>`:''}${content}</div>`
+ modal.innerHTML=`<div class="dialogBody">${controls}${content}</div>`
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
  $('#modalTitle').focus({preventScroll:true})
@@ -83,21 +82,33 @@ function altButton(){
  const latest=savedBoards()[0]
  $('#alt').outerHTML=latest?btn('open','Продолжить','folder','glass',attr(latest.id)+' id="alt" title="'+esc(latest.title)+'"'):btn('tutorial','Как это работает','help','glass','id="alt"')
 }
-function intro(help=false){
- selected=''
+function howItWorks(inEditor=false){
  const steps=[
-   ['search','Найди игру','Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в список «Без оценки».'],
-   ['stack','Поставь оценку','Перетащи обложку на полку или нажми на неё и выбери ранг или балл.'],
-   ['save','Сохрани результат',offlineFile?'Черновик хранится в браузере. Чтобы показать рейтинг друзьям, скачай PNG.':'Список сохраняется в этом браузере автоматически. Через «Поделиться» отправь друзьям текущие оценки. Для переноса всего списка используй экспорт в настройках.']
+   ['search','Найди игру','Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в «Без оценки».'],
+   ['stack','Поставь оценку','Перетащи игру на полку или нажми на обложку и выбери оценку. На телефоне для переноса сначала удерживай обложку.'],
+   ['pen','Измени порядок','Передвинь игру внутри полки. Номер под обложкой покажет её новое место. Можно также открыть игру и нажать «Раньше» или «Позже».'],
+   ['save','Сохрани результат',offlineFile?'Список сохраняется в этом браузере. В настройках можно экспортировать его целиком. Кнопка «Скачать PNG» сохранит картинку с оценками.':'Список сохраняется в этом браузере. По ссылке из «Поделиться» друзья увидят текущие оценки. После изменений отправь новую ссылку.']
  ]
- popup(help?'tutorial':'start',help?'Как это работает':'Создай свой тир-лист',`
+ popup('tutorial','Как это работает',`
  <div class="steps">${steps.map(([i,t,s])=>`<div><div class="symbol">${icon(i,22)}</div><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div>
- ${btn('choose',help?'Создать тир-лист':'Далее','','primary full')}`)
+ ${inEditor?btn('close','Понятно','','primary full'):btn('start','Создать тир-лист','plus','primary full')}`)
 }
 function choose(){
- popup('choose','Выбери шкалу',`<p class="sub">Как тебе удобнее оценивать игры?</p>
- <div class="choices">${[['ranks','По рангам','S,A,B,C,D,F'],['points','По баллам','10,9,8,7,…,1']].map(([id,t,s])=>`<button class="choice" data-action="mode" data-id="${id}" aria-pressed="false"><span>${t}<i>${icon('check',15)}</i></span><span class="scale">${s.split(',').map((r,i)=>`<strong style="--tone:${tone(i,6)}">${r}</strong>`).join('')}</span></button>`).join('')}</div>
- <div class="actions">${btn('start','Назад')}${btn('create','Создать тир-лист','plus','primary','disabled')}</div>`)
+ selected=''
+ const choice=(mode,label)=>{
+   const levels=ranks({mode})
+   const preview=mode==='points'?[...levels.slice(0,4),'…',levels.at(-1)]:levels
+   const samples=preview.map(r=>{
+     const colour=r==='…'?'var(--grey)':tone(levels.indexOf(r),levels.length)
+     return `<strong style="--tone:${colour}">${r}</strong>`
+   }).join('')
+   return `<button class="choice" data-action="mode" data-id="${mode}" aria-pressed="false">
+     <span>${label}<i>${icon('check',15)}</i></span><span class="scale">${samples}</span>
+   </button>`
+ }
+ popup('choose','Выбери шкалу',`
+ <div class="choices">${choice('ranks','По рангам')}${choice('points','По баллам')}</div>
+ ${btn('create','Создать тир-лист','plus','primary full','disabled')}`)
 }
 function savedRow(b){
  const title=esc(b.title)
@@ -180,7 +191,7 @@ function renderEditor(){
     <section class="shelves" aria-label="Полки"></section>
     ${readOnly?'':`<aside class="panel" aria-label="Каталог игр">
       <div class="lookup">
-       <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${circle('help','help','Как оценивать игры')}</div>
+       <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${circle('help','help','Как это работает')}</div>
        <div class="search">${icon('search',21)}<input id="gameSearch" type="search" autocomplete="off" placeholder="Название игры" aria-controls="results" maxlength="100">
        ${btn('collapse','Готово','','inline','id="collapse" hidden')}</div>
        <div id="results"></div>
@@ -820,10 +831,9 @@ async function act(button){
    case 'later':return reorder(1)
    case 'collapse':return collapseSearch()
    case 'theme':return updateTheme(true)
-   case 'start':return intro()
-   case 'tutorial':return intro(true)
-   case 'help':return popup('info','Как оценивать игры',`<p class="sub">Найди игру и нажми «+». Перетащи карточку из «Без оценки» на полку или нажми на неё, чтобы выбрать оценку. Для смены порядка внутри ряда открой игру и нажми «Раньше» или «Позже».</p>${btn('close','Понятно','','primary full')}`)
-   case 'choose':return choose()
+   case 'start':return choose()
+   case 'tutorial':return howItWorks()
+   case 'help':return howItWorks(true)
    case 'mode':
      selected=id
      for(const el of $$('.choice'))el.setAttribute('aria-pressed',el===button)
