@@ -1,6 +1,7 @@
 const catalog = [
  {
   "id": "2050650",
+  "bannerFocus": 21,
   "name": "Resident Evil 4",
   "year": "2023",
   "platforms": "spx",
@@ -27,6 +28,7 @@ const catalog = [
  },
  {
   "id": "1091500",
+  "bannerFocus": 62,
   "name": "Cyberpunk 2077",
   "year": "2020",
   "platforms": "spxn",
@@ -53,6 +55,7 @@ const catalog = [
  },
  {
   "id": "1174180",
+  "bannerFocus": 72,
   "name": "Red Dead Redemption 2",
   "year": "2018",
   "platforms": "spx",
@@ -78,6 +81,7 @@ const catalog = [
  },
  {
   "id": "1086940",
+  "bannerFocus": 63,
   "name": "Baldur’s Gate 3",
   "year": "2023",
   "platforms": "spx",
@@ -142,6 +146,7 @@ const catalog = [
  },
  {
   "id": "2358720",
+  "bannerFocus": 67,
   "name": "Black Myth: Wukong",
   "year": "2024",
   "platforms": "spx",
@@ -204,6 +209,7 @@ const catalog = [
  },
  {
   "id": "271590",
+  "bannerFocus": 66,
   "name": "Grand Theft Auto V",
   "year": "2013",
   "platforms": "spx",
@@ -300,6 +306,7 @@ const catalog = [
  },
  {
   "id": "254700",
+  "bannerFocus": 50,
   "name": "Resident Evil 4",
   "year": "2005",
   "platforms": "spxn",
@@ -313,6 +320,7 @@ const catalog = [
  },
  {
   "id": "21690",
+  "bannerFocus": 49,
   "name": "Resident Evil 5",
   "year": "2009",
   "platforms": "spxn",
@@ -351,6 +359,7 @@ const catalog = [
  },
  {
   "id": "1196590",
+  "bannerFocus": 49,
   "name": "Resident Evil Village",
   "year": "2021",
   "platforms": "spxn",
@@ -364,6 +373,7 @@ const catalog = [
  },
  {
   "id": "3764200",
+  "bannerFocus": 64,
   "name": "Resident Evil Requiem",
   "year": "2026",
   "platforms": "spxn",
@@ -492,6 +502,7 @@ const catalog = [
  },
  {
   "id": "20900",
+  "bannerFocus": 50,
   "name": "The Witcher",
   "year": "2007",
   "platforms": "s",
@@ -530,6 +541,7 @@ const catalog = [
  },
  {
   "id": "570940",
+  "bannerFocus": 41,
   "name": "Dark Souls Remastered",
   "year": "2018",
   "platforms": "spxn",
@@ -1247,6 +1259,7 @@ const catalog = [
  },
  {
   "id": "1794680",
+  "bannerFocus": 30,
   "name": "Vampire Survivors",
   "year": "2022",
   "platforms": "spxn",
@@ -1587,6 +1600,7 @@ const catalog = [
  },
  {
   "id": "870780",
+  "bannerFocus": 67,
   "name": "Control",
   "year": "2019",
   "platforms": "spxn",
@@ -1599,6 +1613,7 @@ const catalog = [
  },
  {
   "id": "108710",
+  "bannerFocus": 49,
   "name": "Alan Wake",
   "year": "2010",
   "platforms": "sx",
@@ -1611,6 +1626,7 @@ const catalog = [
  },
  {
   "id": "1382330",
+  "bannerFocus": 78,
   "name": "Persona 5 Strikers",
   "year": "2020",
   "platforms": "spn",
@@ -1934,6 +1950,7 @@ const catalog = [
  },
  {
   "id": "3768760",
+  "bannerFocus": 62,
   "name": "007 First Light",
   "year": "2026",
   "platforms": "spxn",
@@ -2049,6 +2066,7 @@ const catalog = [
  },
  {
   "id": "3751260",
+  "bannerFocus": 73,
   "name": "The Blood of Dawnwalker",
   "year": "2026",
   "platforms": "spx",
@@ -2061,6 +2079,7 @@ const catalog = [
  },
  {
   "id": "3357650",
+  "bannerFocus": 43,
   "name": "PRAGMATA",
   "year": "2026",
   "platforms": "spxn",

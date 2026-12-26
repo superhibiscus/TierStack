@@ -313,6 +313,43 @@ test('На полках только обложка, в лотке назван�
  assert.match(card({id:'uabcdefghijk',rank:'A',name:'Без обложки'}),/Без обложки<\/span>/)
  `)
 })
+test('Баннеры игр доступны локально, в том числе для старой карточки Xbox',()=>{
+ const games=client().catalog
+ for(const game of games.filter(g=>/^\d+$/.test(g.id))){
+   const bytes=file('public/banners/'+game.id+'.webp')
+   assert.equal(bytes.subarray(8,12).toString(),'WEBP')
+   if(game.bannerFocus!=null)assert.ok(game.bannerFocus>0&&game.bannerFocus<=100)
+ }
+ editorTest(`
+ const bond=byId.get('3768760')
+ const old=entry({id:'x'+bond.msIds[0],name:bond.name})
+ assert.equal(bannerURL(old),'banners/3768760.webp')
+ assert.equal(bannerURL(byId.get('230410')),'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/230410/library_hero.jpg')
+ assert.equal(bannerURL({id:'uabcdefghijk'}),'')
+ assert.equal(bannerURL({id:'xABCDEFGHIJKL'}),'')
+ `)
+})
+test('В окне игры видна оценка, пустые разделы скрыты, чужой рейтинг можно только посмотреть',()=>{
+ editorTest(String.raw`
+ board=emptyBoard('points')
+ dialogGame=byId.get('1091500')
+ board.items=[{id:dialogGame.id,rank:'10'}]
+ const html=description(dialogGame,'<h2>Cyberpunk 2077</h2>')
+ assert.match(html,/banners\/1091500.webp/)
+ assert.match(html,/Steam · PlayStation · Xbox · Nintendo/)
+ assert.match(html,/Metascore/)
+ assert.match(rating(),/data-rank="10" aria-pressed="true"/)
+ assert.equal((rating().match(/data-action="rank"/g)||[]).length,10)
+ assert.match(related(dialogGame),/Похожие игры/)
+ assert.doesNotMatch(related(dialogGame),/Игры серии/)
+ assert.match(related(byId.get('2050650')),/Игры серии/)
+ assert.doesNotMatch(related({id:'uabcdefghijk'}),/<details>/)
+ board.readonly=true
+ assert.match(rating(),/Оценка автора.+>10</)
+ assert.doesNotMatch(rating(),/button/)
+ assert.equal(related(dialogGame),'')
+ `)
+})
 test('Настройки и библиотека предлагают перенос тир-листа без технических терминов',()=>{
  editorTest(`
  board=emptyBoard('points')

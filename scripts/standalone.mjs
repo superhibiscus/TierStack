@@ -6,7 +6,10 @@ const embed=(p,type='image/webp')=>'data:'+type+';base64,'+file(root+p,'base64')
 const page=read('index.html').replaceAll('logo.svg',embed('logo.svg','image/svg+xml')).replace('pad.webp',embed('pad.webp'))
 const styles=read('style.css').replace(/fonts\/onest-\w+\.woff2/g,name=>embed(name,'font/woff2')).replace('url(wave.svg)','url('+embed('wave.svg','image/svg+xml')+')')
 const games=JSON.parse(read('catalog.js').slice('const catalog = '.length).trim().slice(0,-1))
-for(const game of games)game.art=embed('covers/'+game.id+'.webp')
+for(const game of games){
+ game.art=embed('covers/'+game.id+'.webp')
+ if(/^\d+$/.test(game.id))game.banner=embed('banners/'+game.id+'.webp')
+}
 function inline(s){
  return '<script>'+s.replaceAll('</script','<\\/script')+'</script>'
 }

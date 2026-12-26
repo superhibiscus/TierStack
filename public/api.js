@@ -10,6 +10,12 @@ const emptyBoard=mode=>({id:rand(10),mode,title:'Мой тир-лист',items:[
 const msImage=url=>typeof url==='string'&&/^https:\/\/store-images\.s-microsoft\.com\/image\/apps\.[\w.-]{8,500}$/.test(url)
 const directCover=g=>/^\d+$/.test(g.id)?'https://cdn.cloudflare.steamstatic.com/steam/apps/'+g.id+'/library_600x900.jpg':msImage(g.art)?g.art+'?w=400&h=600':''
 const coverURL=g=>g.local?'covers/'+(g.coverId||g.id)+'.webp':byId.get(g.coverId||g.id)?.art||directCover(g)
+function bannerURL(g){
+  const id=g.coverId||g.id
+  if(!/^\d+$/.test(id))return ''
+  if(g.local)return g.banner||'banners/'+id+'.webp'
+  return 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'+id+'/library_hero.jpg'
+}
 const platforms=g=>Object.entries({s:'Steam',m:'Microsoft Store',c:'ПК',p:'PlayStation',x:'Xbox',n:'Nintendo'}).filter(([k])=>g.platforms?.includes(k)).map(([,v])=>v).join(' · ')
 const norm=v=>(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
 const names=allGames.map(g=>[g.name,...(g.alias||'').split(',')].map(norm).filter(Boolean))

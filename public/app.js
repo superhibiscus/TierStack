@@ -15,6 +15,9 @@ const paths={
  moon:'M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z',close:'M6 6l12 12M6 18 18 6',
  search:'M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0Zm-2.2 5.3L21 21',
  check:'m4 12 5 5L20 6',down:'m6 9 6 6 6-6',
+ external:'M6 18 18 6M6 6h12v12',
+ reset:'M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6',
+ compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5Z',
  share:'M8 9H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-9a2 2 0 0 0-2-2h-3M12 15V2m-5 5 5-5 5 5',
  save:'M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7 3v6h9V3M7 21v-8h10v8',
  png:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M3 16l5-5 5 5 3-3 5 5M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
@@ -50,12 +53,16 @@ function toast(text){
  t.textContent=text;t.classList.add('visible')
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('visible'),2700)
 }
-function popup(kind,title,html,wide=false){
+function popup(kind,title,html){
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
- modal.className=wide?'wide':''
+ modal.className=kind==='game'?'gameDialog':''
  const step=['start','choose'].indexOf(kind)+1
- modal.innerHTML=`<div class="dialogBody">${circle('close','close','Закрыть','id="dismiss"')}${step?`<div class="wizardStep">Шаг ${step} из 2</div>`:''}<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>${html}</div>`
+ const heading=`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
+ const content=typeof html==='function'?html(heading):heading+html
+ const close=circle('close','close','Закрыть','id="dismiss"')
+ const controls=kind==='game'?`<div class="gameBar"><span aria-hidden="true">${esc(title)}</span>${close}</div>`:close
+ modal.innerHTML=`<div class="dialogBody">${controls}${step?`<div class="wizardStep">Шаг ${step} из 2</div>`:''}${content}</div>`
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
  $('#modalTitle').focus({preventScroll:true})
@@ -276,7 +283,12 @@ function art(g,full=false){
 }
 document.addEventListener('error',e=>{
  const img=e.target
- if(img.tagName!=='IMG'||!img.closest('.art'))return
+ if(img.tagName!=='IMG')return
+ if(img.matches('.gameBanner')){
+   img.outerHTML=dialogGame&&coverURL(dialogGame)?art(dialogGame,true):''
+   return
+ }
+ if(!img.closest('.art'))return
  if(img.dataset.fallback){img.src=img.dataset.fallback;delete img.dataset.fallback}
  else img.remove()
 },true)
@@ -556,14 +568,15 @@ function reorder(delta){
 }
 function rating(){
  const item=board.items.find(i=>i.id===dialogGame.id)
- if(!item||board.readonly)return ''
- const levels=ranks(board),peers=board.items.filter(i=>i.rank===item.rank)
- const position=peers.indexOf(item)
+ if(!item)return ''
+ const levels=ranks(board)
+ if(board.readonly)return `<div class="sharedRating">Оценка автора <b style="--tone:${tone(levels.indexOf(item.rank),levels.length)}">${esc(item.rank)}</b></div>`
+ const peers=board.items.filter(i=>i.rank===item.rank),position=peers.indexOf(item)
  const order=peers.length>1?`<div class="reorder" role="group" aria-label="Порядок игр">
    <span>Позиция ${position+1} из ${peers.length}</span>
    ${btn('earlier','Раньше','','glass',position?'':'disabled')}
    ${btn('later','Позже','','glass',position<peers.length-1?'':'disabled')}</div>`:''
- return `<div class="bar"><h3 id="rateLabel">Твоя оценка</h3>${item.rank?btn('clearRank','Снять оценку','','inline'):''}</div>
+ return `<div class="bar"><h3 id="rateLabel">Твоя оценка</h3>${item.rank?btn('clearRank','Снять оценку','reset','clearRating'):''}</div>
  <div class="rate" role="group" aria-labelledby="rateLabel">${levels.map((r,j)=>btn('rank',r,'',item.rank===r?'on':'',`data-rank="${r}" aria-pressed="${item.rank===r}" style="--tone:${tone(j,levels.length)}"`)).join('')}</div>${order}`
 }
 function refreshRating(selector){
@@ -579,14 +592,18 @@ function related(g){
  if(board.readonly)return ''
  const similar=allGames.filter(i=>g.genre&&i.genre===g.genre&&i.id!==catalogId(g)&&(!g.series||g.series!==i.series)).slice(0,7)
  const family=series(g)
- return `<div class="related"><details><summary>Похожие игры ${icon('down')}</summary>${similar.length?similar.map(result).join(''):'Нет данных о похожих играх'}</details>
- <details><summary>Игры серии ${icon('down')}</summary><div id="seriesBody">${family.length?'':'Нет данных о других играх серии'}</div></details><div role="status" id="addedNote"></div></div>
- ${btn('remove','Убрать из тир-листа','trash','text subtle full')}`
+ const section=(symbol,title,size,body)=>size?`<details>
+  <summary>${icon(symbol,20)}${title}<span>${size}</span>${icon('down',18)}</summary>${body}
+ </details>`:''
+ const matches=section('compass','Похожие игры',similar.length,`<div class="similar">${similar.map(result).join('')}</div>`)
+ const sequels=section('stack','Игры серии',family.length,'<div id="seriesBody"></div>')
+ return `<div class="related">${matches}${sequels}</div><div role="status" class="sr" id="addedNote"></div>
+ ${btn('remove','Убрать из тир-листа','trash','removeGame')}`
 }
 function refreshRelated(){
- if(!dialogGame||!$('#seriesBody'))return
- const games=series(dialogGame)
- if(games.length){
+ if(!dialogGame||board.readonly)return
+ if($('#seriesBody')){
+   const games=series(dialogGame)
    const has=g=>board.items.some(i=>catalogId(i)===g.id)
    const checked=new Set($$('.family :checked').map(i=>i.value))
    const position=$('.family')?.scrollTop||0
@@ -604,32 +621,60 @@ function refreshRelated(){
  }
  updateRows()
 }
+modal.addEventListener('scroll',()=>{
+ if(modalState==='game')modal.classList.toggle('scrolled',modal.scrollTop>102)
+})
+modal.addEventListener('toggle',({target})=>{
+ if(target.open&&target.matches('.related details')){
+   target.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'})
+ }
+},true)
 modal.addEventListener('change',refreshSelection)
 function refreshSelection(){
  const n=$$('.family :checked').length,button=$('[data-action=selected]')
  if(button){button.disabled=!n;button.textContent='Добавить выбранные'+(n?' ('+n+')':'')}
 }
 function gameText(g){
- const info=g.description||'Описание пока недоступно.'
- if(info.length<190)return `<p class="desc">${esc(info)}</p>`
- const visible=info.slice(0,170).replace(/\s+\S*$/,'')
+ const info=g.description
+ if(!info)return ''
+ if(info.length<=215)return `<p class="desc">${esc(info)}</p>`
+ const visible=info.slice(0,174).replace(/\s+\S*$/,'').replace(/[,.:;]$/,'')
  return `<p class="desc"><span id="synopsis">${esc(visible)}…</span> ${btn('synopsis','Подробнее','','inline','aria-controls="synopsis" aria-expanded="false"')}</p>`
 }
-function description(g){
- return `<div class="aboutGame">${art(g,true)}<div>
- <span class="tag">${esc(g.genre||'Игра')}${g.date||g.year?' · '+esc(g.date||g.year):''}</span>
- <p class="sub">${esc(platforms(g))}</p>${gameText(g)}
- <a class="mc" target="_blank" rel="noopener noreferrer" href="https://www.metacritic.com/search/${encodeURIComponent(g.name)}/">${g.score?`<b>${g.score}</b> Metascore · ПК (Steam)`:'Найти на Metacritic'}</a></div></div>`
+// Reuse the platform marks from the home page. Keep their names for screen readers.
+const platformMarks=new Map($$('.platforms svg').map(svg=>[svg.querySelector('title').textContent,svg.outerHTML]))
+function gamePlatforms(g){
+ const names=platforms(g)
+ if(!names)return ''
+ const logos=names.split(' · ').map(name=>platformMarks.get(name)||esc(name)).join('')
+ return `<span class="systems"><span class="sub sr">${esc(names)}</span><span aria-hidden="true">${logos}</span></span>`
+}
+function description(g,heading){
+ const banner=bannerURL(g),date=g.date||g.year
+ const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??54}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
+ const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
+ const score=g.score?`<b class="${g.score>=75?'positive':'mixed'}">${g.score}</b> <span>Metascore<span class="sr"> · ПК (Steam)</span></span>`:'Metacritic'
+ return `<header class="aboutGame">
+  ${image}
+  <div class="gameHeading">
+   <div class="release">${genre}${esc(date)}</div>
+   ${heading}
+   <div class="gameSources">${gamePlatforms(g)}
+    <a class="mc" target="_blank" rel="noopener noreferrer" title="${g.score?'Metascore · ПК (Steam)':'Найти на Metacritic'}" href="https://www.metacritic.com/search/${encodeURIComponent(g.name)}/">${score} ${icon('external',15)}</a>
+   </div>
+  </div>
+ </header>${gameText(g)}`
 }
 function details(g){
  dialogGame=g
- popup('game',g.name,description(g)+`<div id="rating">${rating()}</div>`+related(g),true)
+ popup('game',g.name,heading=>description(g,heading)+`<div id="rating">${rating()}</div>`+related(g))
  refreshRelated()
 }
 function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return
  move(dialogGame.id,rank)
  refreshRating(rank?`[data-action=rank][data-rank="${rank}"]`:'[data-action=rank]')
+ if(rank)animate($('.rate .on'),[{transform:'scale(.91)'},{transform:'scale(1.05)',offset:.6},{transform:'none'}],210)
  $('#addedNote').textContent=rank?'Игра на полке '+rank:'Игра возвращена в «Без оценки»'
  settle(dialogGame.id)
 }
