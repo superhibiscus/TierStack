@@ -278,8 +278,9 @@ document.addEventListener('error',e=>{
 },true)
 function card(item){
  const g=entry(item)
+ const caption=item.rank===null?`<span class="caption">${esc(g.name)}</span><small>${esc(g.year||'—')}</small>`:''
  const label=[g.name,g.year,item.rank?'Полка '+item.rank:'Без оценки'].filter(Boolean).join(' · ')
- return `<button type="button" class="card" data-action="details" ${attr(g.id)} aria-label="${esc(label)}" title="${esc(label)}" draggable="false">${art(g)}<span class="caption">${esc(g.name)}</span><small>${esc(g.year||'—')}</small></button>`
+ return `<button type="button" class="card" data-action="details" ${attr(g.id)} aria-label="${esc(label)}" title="${esc(label)}" draggable="false">${art(g)}${caption}</button>`
 }
 // Preserve card elements and cover images when the user moves one game.
 function drawBoard(){

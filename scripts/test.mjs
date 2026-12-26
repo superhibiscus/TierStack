@@ -217,6 +217,21 @@ test('Загрузка модулей, разные оценки и перета
  assert.equal(series(entry(board.items[1])).some(v=>v.id==='883710'),true)
  `)
 })
+test('На полках только обложка, в лотке название и год, у всех карточек есть подпись для чтения',()=>{
+ editorTest(String.raw`
+ const item={id:'1091500',rank:null}
+ const tray=card(item)
+ assert.match(tray,/class="caption">Cyberpunk 2077/)
+ assert.match(tray,/<small>2020<\/small>/)
+ for(const rank of ['10','S']){
+   const shelf=card({...item,rank})
+   assert.doesNotMatch(shelf,/class="caption"|<small>/)
+   assert.ok(shelf.includes('aria-label="Cyberpunk 2077 · 2020 · Полка '+rank+'"'))
+   assert.match(shelf,/1091500.webp/)
+ }
+ assert.match(card({id:'uabcdefghijk',rank:'A',name:'Без обложки'}),/Без обложки<\/span>/)
+ `)
+})
 test('Настройки и библиотека предлагают перенос тир-листа без технических терминов',()=>{
  editorTest(`
  board=emptyBoard('points')

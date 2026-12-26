@@ -16,7 +16,7 @@ async function exportPNG(b,button){
  const levels=ranks(snapshot),light=isLight(),original=button.innerHTML
  button.disabled=true;button.textContent='Готовим PNG…'
  try{
-  const columns=10,cell=222,row=375
+  const columns=9,cell=247,row=349,width=218,heightCover=327
   const rows=levels.map(rank=>snapshot.items.filter(i=>i.rank===rank).map(entry))
   const heights=rows.map(games=>Math.max(165,Math.ceil(games.length/columns)*row+32))
   const c=document.createElement('canvas'),ctx=c.getContext('2d')
@@ -45,19 +45,15 @@ async function exportPNG(b,button){
       await Promise.all(games.slice(o,o+columns).map(async(g,j)=>{
         const x=276+j*cell,y=top+26+Math.floor(o/columns)*row
         const image=await artwork(g)
-        box(x,y,196,294,16,light?'#ccc':'#28282d')
+        box(x,y,width,heightCover,16,light?'#ccc':'#28282d')
         if(image){
           ctx.save();ctx.clip()
-          const scale=Math.max(196/image.width,294/image.height)
+          const scale=Math.max(width/image.width,heightCover/image.height)
           const w=image.width*scale,h=image.height*scale
-          ctx.drawImage(image,x+(196-w)/2,y+(294-h)/2,w,h);ctx.restore()
+          ctx.drawImage(image,x+(width-w)/2,y+(heightCover-h)/2,w,h);ctx.restore()
         }
-        if(!image){
-          text(g.name,x+98,y+140,20,176,'#fafafa','center')
-          text(g.year||'—',x+98,y+172,18,176,'#b9bac1','center')
-        }
-        text(g.name,x,y+325,23,199)
-        text(g.year||'—',x,y+351,20,199,light?'#53535c':'#aaaab2')
+        // Manual entries and unavailable artwork still need an identifier.
+        if(!image)text(g.name,x+width/2,y+heightCover/2,20,width-18,light?'#101015':'#fafafa','center')
       }))
     }
     top+=height+16

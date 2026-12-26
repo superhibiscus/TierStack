@@ -244,7 +244,7 @@ summary svg{transition:transform .18s}
 [data-theme=light] .editing{--mist:#8798e11a;--pane:#fbfbfd;--inset:#1b244909}
 .editing .top,#editor{max-width:1700px;margin:auto;padding:21px clamp(22px,4vw,85px)}
 .editing .top{border-bottom:1px solid var(--line)}
-#editor{padding-top:30px;padding-bottom:60px;--cardWidth:76px}
+#editor{padding-top:30px;padding-bottom:60px;--cardWidth:88px}
 .errorPage h1{font-size:clamp(1.5rem,4vw,2rem);letter-spacing:-.03em}
 .errorPage{text-align:center;margin:15vh auto;display:grid;gap:22px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-bottom:26px}
@@ -302,7 +302,8 @@ summary svg{transition:transform .18s}
 .card{flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;width:var(--cardWidth,76px);gap:1px;border-radius:10px;padding:0;cursor:grab;user-select:none;-webkit-touch-callout:none;position:relative;text-align:left}
 .readonly .card{cursor:pointer}
 .card:hover:not(:disabled){transform:translateY(-3px);background:transparent}
-.card .art{margin-bottom:5px;border-radius:10px;transition:box-shadow .2s}
+.card:has(.caption) .art{margin-bottom:5px}
+.card .art{border-radius:10px;transition:box-shadow .2s}
 @media(hover:hover){
  .shelf:hover{border-color:color-mix(in srgb,var(--tone) 22%,var(--line))}
  .card:hover .art{box-shadow:0 6px 12px var(--shade),0 0 0 1px var(--rim)}
@@ -390,7 +391,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .shelves{width:100%;gap:9px}
  .rank small{display:none}
  .editing .top{padding:18px 14px}
- #editor{padding:21px 12px 52px;--cardWidth:61px}
+ #editor{padding:21px 12px 52px;--cardWidth:68px}
  .tools{width:100%;gap:8px}
  .tools [data-action=share]{padding-inline:12px}
  .fileTools{flex:auto}
