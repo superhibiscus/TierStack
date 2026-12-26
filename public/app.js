@@ -88,10 +88,29 @@ function choose(){
  <div class="choices">${[['ranks','По рангам','S,A,B,C,D,F'],['points','По баллам','10,9,8,7,…,1']].map(([id,t,s])=>`<button class="choice" data-action="mode" data-id="${id}" aria-pressed="false"><span>${t}<i>${icon('check',15)}</i></span><span class="scale">${s.split(',').map((r,i)=>`<strong style="--tone:${tone(i,6)}">${r}</strong>`).join('')}</span></button>`).join('')}</div>
  <div class="actions">${btn('start','Назад')}${btn('create','Создать тир-лист','plus','primary','disabled')}</div>`)
 }
+function savedRow(b){
+ const title=esc(b.title)
+ const games=b.items.slice(0,3).map(i=>art(entry(i))).join('')
+ const preview=`<span class="savedPreview" aria-hidden="true">${games||icon('stack',22)}</span>`
+ const date=new Date(b.modified)
+ const stamp=date.toDateString()===new Date().toDateString()?date.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}):date.toLocaleDateString('ru')
+ const meta=`<span class="scaleName">${b.mode==='ranks'?'Ранги':'Баллы'} · </span>${count(b.items.length)} · ${stamp}`
+ return `<div class="savedRow">
+   <button data-action="open" ${attr(b.id)} title="${title}">
+     ${preview}<span><b>${title}</b><small>${b.diskError?'<span class="danger">Только в этой вкладке</span>':meta}</small></span>
+   </button>
+   ${btn('backupSaved','JSON','download','saveJSON',`aria-label="Скачать JSON · ${title}" title="Скачать копию JSON" ${attr(b.id)}`)}
+   ${circle('delete','trash','Удалить · '+title,attr(b.id))}
+ </div>`
+}
 function showLists(){
  const all=savedBoards()
- popup('lists','Мои тир-листы',`<p class="sub">Списки, доступные в этом браузере</p><div class="saved">${all.length?all.map(b=>`<div class="savedRow"><button data-action="open" ${attr(b.id)}>${icon('stack',22)}<span><b>${esc(b.title)}</b><small>${b.mode==='ranks'?'Ранги':'Баллы'} · ${count(b.items.length)} · ${new Date(b.modified).toLocaleDateString('ru')}</small></span></button>${circle('delete','trash','Удалить список',attr(b.id))}</div>`).join(''):`<div class="empty">${icon('folder',36)}Сохранённых тир-листов пока нет</div>`}</div>
- ${btn('start','Создать тир-лист','plus','primary full')}${btn('import','Открыть из файла JSON','folder','text full')}<input hidden type="file" accept=".json,application/json" id="importFile" aria-label="Выбрать файл тир-листа"><p class="error" role="alert" id="importError"></p>`)
+ const hint=drafts.size?'Есть несохранённые изменения. Скачай JSON перед закрытием вкладки.':'Списки сохраняются в этом браузере. Для переноса на другое устройство скачай копию JSON.'
+ popup('lists','Мои тир-листы',`<p class="sub">${hint}</p>
+ <div class="saved">${all.length?all.map(savedRow).join(''):`<div class="empty">${icon('folder',36)}Сохранённых тир-листов пока нет</div>`}</div>
+ ${btn('start','Создать тир-лист','plus','primary full')}${btn('import','Открыть из файла JSON','folder','text full')}
+ <input hidden type="file" accept=".json,application/json" id="importFile" aria-label="Выбрать файл тир-листа">
+ <p class="error" role="alert" id="importError"></p><span class="sr" id="downloadStatus" role="status"></span>`)
 }
 function openList(id){
  closeModal()
@@ -123,6 +142,13 @@ async function route(){
    board=next;renderEditor();editor.focus({preventScroll:true})
  }catch{if(token===routeToken)fallback()}
 }
+function originalAction(){
+ return loadBoard(board.id)?btn('open','Открыть оригинал','folder','glass',attr(board.id)):btn('duplicate','Создать копию','copy')
+}
+function refreshOriginal(){
+ const button=$('.tools [data-action=open],.tools [data-action=duplicate]')
+ if(button)button.outerHTML=originalAction()
+}
 function renderEditor(){
  document.title=board.title+' · TierStack'
  const readOnly=board.readonly
@@ -131,11 +157,9 @@ function renderEditor(){
  const saveButton=btn('save','<span>Сохранить</span>','save','glass','aria-label="Сохранить тир-лист" title="Сохранить"')
  const download=btn('export','<span>Скачать PNG</span>','png',readOnly?'primary':'glass','aria-label="Скачать PNG" title="Скачать PNG"')
  const shareButton=btn('share','Поделиться','share','primary')
- const own=readOnly&&loadBoard(board.id)
- const snapshotAction=own?btn('open','Открыть оригинал','folder','glass',attr(board.id)):btn('duplicate','Создать копию','copy')
  editor.innerHTML=`<div class="toolbar">
   <div class="documentName"><h1>${readOnly?title:editTitle}</h1><div class="status" role="status" aria-atomic="true"></div></div>
-  <div class="tools">${readOnly?snapshotAction+download:saveButton+download+(offlineFile?'':shareButton)+circle('manage','more','Управление списком')}</div>
+  <div class="tools">${readOnly?originalAction()+download:saveButton+download+(offlineFile?'':shareButton)+circle('manage','more','Управление списком')}</div>
   </div>
   <div class="workspace ${readOnly?'readonly':''}">
     <section class="shelves" aria-label="Полки"></section>
@@ -201,14 +225,42 @@ function updateTitle(){
  document.title=board.title+' · TierStack'
 }
 function showSync(b){
+ watchDrafts()
  if(b!==board||!$('.status'))return
  if(b.forked&&location.hash!=='#/'+b.id){
    history.replaceState(null,'','#/'+b.id)
    updateTitle()
  }
- const msg=b.readonly?'Копия по ссылке':b.diskError?'Не удалось сохранить в браузере':b.forked?'Изменения из этой вкладки сохранены отдельно':'Сохранено в браузере'
- $('.status').textContent=count(b.items.length)+' · '+msg
+ const status=$('.status')
+ const total=count(b.items.length)
+ status.removeAttribute('title')
+ if(b.diskError){
+   status.innerHTML=`<span class="danger">Браузер не сохранил изменения</span> ${btn('backup','Скачать JSON','download','rescue')}`
+   return
+ }
+ if(b.readonly){status.textContent=total+' · Копия по ссылке';return}
+ status.title='Последнее сохранение — '+new Date(b.modified).toLocaleString('ru')
+ const message=b.forked?'Правки из этой вкладки сохранены отдельно':'Сохранено в браузере'
+ status.innerHTML=`${total} · <span class="savedState">${icon('check',15)}${message}</span>`
 }
+function warnOnClose(event){
+ event.preventDefault()
+ event.returnValue=true
+}
+function watchDrafts(){
+ if([...drafts.values()].some(b=>!b.backedUp))window.addEventListener('beforeunload',warnOnClose)
+ else window.removeEventListener('beforeunload',warnOnClose)
+}
+window.addEventListener('storage',event=>{
+ if(event.key&&!event.key.startsWith('ts:board:'))return
+ if(!home.hidden)altButton()
+ if(!board||event.key&&event.key!==boardKey(board.id))return
+ if(board.readonly){refreshOriginal();return}
+ if(!board.diskError){
+   $('.status').removeAttribute('title')
+   $('.status').textContent='Список изменился в другой вкладке. Твои правки сохранятся отдельно.'
+ }
+})
 function art(g,full=false){
  const url=coverURL(g),backup=g.local?'':directCover(g)
  return `<span class="art" aria-hidden="true"><span>${esc(g.name)}</span>${url?`<img draggable="false" alt="" ${!full?'loading="lazy"':''} src="${esc(url)}" ${backup&&backup!==url?`data-fallback="${esc(backup)}"`:''}>`:''}</span>`
@@ -502,12 +554,26 @@ function save(){
 function backupButton(){
  return btn('backup','Скачать копию JSON','download','glass full')
 }
-function downloadBackup(){
- const file=new Blob([backupJSON(board)],{type:'application/json'})
+function downloadBackup(source,button){
+ if(!source){
+   showLists()
+   $('#importError').textContent='Список больше недоступен в этом браузере.'
+   return
+ }
+ const file=new Blob([backupJSON(source)],{type:'application/json'})
  const a=document.createElement('a')
  a.href=URL.createObjectURL(file)
- a.download=backupName(board.title)
+ a.download=backupName(source.title)
  a.click()
+ if(source.diskError){
+   source.backedUp=true
+   watchDrafts()
+ }
+ if(button.dataset.action==='backupSaved'){
+   $('#downloadStatus').textContent='Скачивание копии «'+source.title+'» началось'
+   button.innerHTML=icon('check')+'JSON'
+   setTimeout(()=>{if(button.isConnected)button.innerHTML=icon('download')+'JSON'},1800)
+ }
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function openCopy(data){
@@ -521,11 +587,18 @@ modal.addEventListener('change',async event=>{
  const input=event.target,file=input.files[0]
  if(!file)return
  try{
-   if(file.size>maxFile)throw Error()
+   $('#importError').textContent=''
+   if(file.size>maxFile){
+     $('#importError').textContent='Размер копии не должен превышать 1,5 МБ.'
+     return
+   }
    const data=parseBackup(await file.text())
-   if(input.isConnected&&modal.open)openCopy(data)
+   if(input.isConnected&&modal.open){
+     openCopy(data)
+     if(!drafts.size)toast('Копия из JSON открыта для редактирования')
+   }
  }catch{
-   if(input.isConnected)$('#importError').textContent='Не удалось открыть файл. Выбери копию JSON из TierStack размером до 1,5 МБ.'
+   if(input.isConnected)$('#importError').textContent='Не удалось прочитать копию. Выбери JSON, сохранённый в TierStack. Твои списки не изменились.'
  }finally{input.value=''}
 })
 async function share(button){
@@ -559,7 +632,7 @@ modal.addEventListener('input',event=>{
  $('.error').textContent=''
 })
 function manage(){
- popup('manage','Настройки тир-листа',`<p class="sub">Оригинал хранится в этом браузере. Скачай JSON со всеми играми, чтобы открыть его на другом устройстве через «Мои тир-листы».</p>
+ popup('manage','Настройки тир-листа',`<p class="sub">Копия JSON включает все игры, даже без оценки. Открой её через «Мои тир-листы» в любом браузере.</p>
  ${btn('rename','Изменить название','pen','glass full')}${backupButton()}${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
 }
 function rename(){
@@ -584,8 +657,13 @@ function erase(id){
    return
  }
  deleteTarget=null
+ watchDrafts()
  if(board?.id===id&&!board.readonly)location.hash=''
- else{showLists();altButton()}
+ else{
+   if(board?.readonly&&board.id===id)refreshOriginal()
+   showLists()
+   altButton()
+ }
 }
 function start(){
  const created=emptyBoard(selected)
@@ -647,7 +725,8 @@ async function act(button){
    case 'delete':return confirmDelete(id)
    case 'erase':return erase(id)
    case 'save':return save()
-   case 'backup':return downloadBackup()
+   case 'backup':return downloadBackup(board,button)
+   case 'backupSaved':return downloadBackup(loadBoard(id),button)
    case 'import':return $('#importFile').click()
    case 'share':return share(button)
    case 'duplicate':return openCopy(board)

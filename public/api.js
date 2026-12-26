@@ -105,6 +105,7 @@ function persist(b){
     b.diskError=false
     drafts.delete(b.id)
   }catch{
+    b.backedUp=false
     b.diskError=true
     drafts.set(b.id,b)
   }

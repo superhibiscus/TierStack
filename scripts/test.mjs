@@ -160,15 +160,18 @@ test('Совместимость JSON v1, уникальные имена и о�
  assert.throws(()=>c.parseBackup(JSON.stringify({...data,items:[{id:'620',rank:'10'}]})))
  assert.equal(c.savedBoards().length,2)
 })
-test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
- const stub={classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
+function editorTest(body){
+ const stub={classList:{toggle(){},add(){},remove(){}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
  const globals={
   document:{querySelector(){return stub},querySelectorAll(){return []},...stub,documentElement:stub,body:stub},window:{...stub,scrollTo(){}},
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
  const code=['catalog','steam','api','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
- runInNewContext(code+`
+ runInNewContext(code+'\n'+body,globals)
+}
+test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
+ editorTest(`
  board=emptyBoard('points')
  drawBoard=()=>{}
  add(['2050650','620'])
@@ -180,8 +183,38 @@ test('Загрузка модулей, разные оценки и перета
  move('2050650',null)
  assert.equal(board.items[1].rank,null)
  assert.equal(series(entry(board.items[1])).some(v=>v.id==='883710'),true)
- `,globals)
+ `)
 })
+test('Меню на главной скачивает нужный список и удаляет только подтверждённую версию',()=>{
+ editorTest(`
+ const first=emptyBoard('points'),second=emptyBoard('ranks')
+ first.title='<Игра> "1"'
+ persist(first);persist(second)
+ let dialog,backup
+ popup=(kind,title,html)=>{modalState=kind;dialog=html}
+ downloadBackup=b=>{backup=b}
+ showLists()
+ assert.match(dialog,/&lt;Игра&gt; &quot;1&quot;/)
+ assert.match(dialog,/data-action="backupSaved"/)
+ act({dataset:{action:'backupSaved',id:first.id}})
+ assert.equal(backup.id,first.id)
+ confirmDelete(first.id)
+ assert.equal(modalState,'delete')
+ first.title='Правки после подтверждения'
+ persist(first)
+ erase(first.id)
+ assert.equal(modalState,'changed')
+ assert.equal(savedBoards().length,2)
+ showLists()
+ confirmDelete(first.id)
+ erase(first.id)
+ assert.equal(modalState,'lists')
+ assert.equal(savedBoards().length,1)
+ assert.equal(loadBoard(first.id),null)
+ assert.equal(loadBoard(second.id).id,second.id)
+ `)
+})
+
 
 const source=file('public/app.js','utf8')
 function component(from,to){
