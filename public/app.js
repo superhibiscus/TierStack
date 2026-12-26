@@ -22,9 +22,10 @@ const paths={
  download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
  bookmark:'M6 3h12v18l-6-4-6 4z',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
- more:'M5 12h.2M12 12h.2M19 12h.2'
+ upload:'M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4',
+ settings:'M9.6 3.4a1.6 1.6 0 0 1 1.5-1.2h1.8a1.6 1.6 0 0 1 1.5 1.2l.4 1.3 2 1.2 1.4-.3a1.6 1.6 0 0 1 1.8.8L21 8a1.6 1.6 0 0 1-.2 1.9l-1 1v2.2l1 1a1.6 1.6 0 0 1 .2 1.9l-1 1.6a1.6 1.6 0 0 1-1.8.8l-1.4-.3-2 1.2-.4 1.3a1.6 1.6 0 0 1-1.5 1.2h-1.8a1.6 1.6 0 0 1-1.5-1.2l-.4-1.3-2-1.2-1.4.3a1.6 1.6 0 0 1-1.8-.8L3 16a1.6 1.6 0 0 1 .2-1.9l1-1v-2.2l-1-1A1.6 1.6 0 0 1 3 8l1-1.6a1.6 1.6 0 0 1 1.8-.8l1.4.3 2-1.2.4-1.3ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z'
 }
-const icon=(name,size=19)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name==='more'?3.5:1.75}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
+const icon=(name,size=19)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
 const btn=(action,text,ico='',style='glass',attr='')=>`<button class="${style}" data-action="${action}" ${attr}>${ico?icon(ico):''}${text}</button>`
 const circle=(action,ico,label,attr='')=>btn(action,'',ico,'circle',`aria-label="${label}" title="${label}" ${attr}`)
 const attr=id=>`data-id="${esc(id)}"`
@@ -77,7 +78,7 @@ function intro(help=false){
  const steps=[
    ['search','Найди игру','Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в список «Без оценки».'],
    ['stack','Поставь оценку','Перетащи обложку на полку или нажми на неё и выбери ранг или балл.'],
-   ['save','Сохрани результат',offlineFile?'Черновик хранится в браузере. Чтобы показать рейтинг друзьям, скачай PNG.':'Список сохраняется в этом браузере автоматически. Через «Поделиться» отправь друзьям текущие оценки. Для переноса всего списка скачай JSON.']
+   ['save','Сохрани результат',offlineFile?'Черновик хранится в браузере. Чтобы показать рейтинг друзьям, скачай PNG.':'Список сохраняется в этом браузере автоматически. Через «Поделиться» отправь друзьям текущие оценки. Для переноса всего списка используй экспорт в настройках.']
  ]
  popup(help?'tutorial':'start',help?'Как это работает':'Создай свой тир-лист',`
  <div class="steps">${steps.map(([i,t,s])=>`<div><div class="symbol">${icon(i,22)}</div><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div>
@@ -99,18 +100,21 @@ function savedRow(b){
    <button data-action="open" ${attr(b.id)} title="${title}">
      ${preview}<span><b>${title}</b><small>${b.diskError?'<span class="danger">Только в этой вкладке</span>':meta}</small></span>
    </button>
-   ${btn('backupSaved','JSON','download','saveJSON',`aria-label="Скачать JSON · ${title}" title="Скачать копию JSON" ${attr(b.id)}`)}
+   ${btn('backupSaved','Экспорт','download','exportList',`aria-label="Экспортировать тир-лист «${title}»" title="Экспортировать тир-лист" ${attr(b.id)}`)}
    ${circle('delete','trash','Удалить · '+title,attr(b.id))}
  </div>`
 }
 function showLists(){
  const all=savedBoards()
- const hint=drafts.size?'Есть несохранённые изменения. Скачай JSON перед закрытием вкладки.':'Списки сохраняются в этом браузере. Для переноса на другое устройство скачай копию JSON.'
+ const hint=drafts.size?'Есть несохранённые изменения. Экспортируй тир-лист перед закрытием вкладки.':'Списки сохраняются в этом браузере. Экспортируй тир-лист, чтобы открыть его на другом устройстве.'
  popup('lists','Мои тир-листы',`<p class="sub">${hint}</p>
  <div class="saved">${all.length?all.map(savedRow).join(''):`<div class="empty">${icon('folder',36)}Сохранённых тир-листов пока нет</div>`}</div>
- ${btn('start','Создать тир-лист','plus','primary full')}${btn('import','Открыть из файла JSON','folder','text full')}
- <input hidden type="file" accept=".json,application/json" id="importFile" aria-label="Выбрать файл тир-листа">
- <p class="error" role="alert" id="importError"></p><span class="sr" id="downloadStatus" role="status"></span>`)
+ ${btn('start','Создать тир-лист','plus','primary full')}${btn('import','Импортировать тир-лист','upload','text full')}
+ ${fileControls()}`)
+}
+function fileControls(){
+ return `<input hidden type="file" accept=".json,application/json" id="importFile" aria-label="Выбрать файл тир-листа">
+ <p class="error" role="alert" id="importError"></p><span class="sr" id="downloadStatus" role="status"></span>`
 }
 function openList(id){
  closeModal()
@@ -154,12 +158,13 @@ function renderEditor(){
  const readOnly=board.readonly
  const title=`<span id="boardTitle">${esc(board.title)}</span>`
  const editTitle=btn('rename',title+icon('pen',17),'','titleEdit',`aria-label="Переименовать список «${esc(board.title)}»"`)
- const saveButton=btn('save','<span>Сохранить</span>','save','glass','aria-label="Сохранить тир-лист" title="Сохранить"')
- const download=btn('export','<span>Скачать PNG</span>','png',readOnly?'primary':'glass','aria-label="Скачать PNG" title="Скачать PNG"')
+ const saveButton=btn('save','<span>Сохранить</span>','save','fileAction','aria-label="Сохранить тир-лист" title="Сохранить"')
+ const download=btn('export','<span>Скачать PNG</span>','png',readOnly?'primary':'fileAction','aria-label="Скачать PNG" title="Скачать PNG"')
+ const fileTools=`<div class="glass fileTools">${saveButton}${download}</div>`
  const shareButton=btn('share','Поделиться','share','primary')
  editor.innerHTML=`<div class="toolbar">
   <div class="documentName"><h1>${readOnly?title:editTitle}</h1><div class="status" role="status" aria-atomic="true"></div></div>
-  <div class="tools">${readOnly?originalAction()+download:saveButton+download+(offlineFile?'':shareButton)+circle('manage','more','Управление списком')}</div>
+  <div class="tools">${readOnly?originalAction()+download:fileTools+(offlineFile?'':shareButton)+circle('manage','settings','Настройки тир-листа')}</div>
   </div>
   <div class="workspace ${readOnly?'readonly':''}">
     <section class="shelves" aria-label="Полки"></section>
@@ -235,7 +240,7 @@ function showSync(b){
  const total=count(b.items.length)
  status.removeAttribute('title')
  if(b.diskError){
-   status.innerHTML=`<span class="danger">Браузер не сохранил изменения</span> ${btn('backup','Скачать JSON','download','rescue')}`
+   status.innerHTML=`<span class="danger">Браузер не сохранил изменения</span> ${btn('backup','Экспортировать тир-лист','download','rescue')}`
    return
  }
  if(b.readonly){status.textContent=total+' · Копия по ссылке';return}
@@ -282,7 +287,7 @@ function drawBoard(){
  const shelves=$('.shelves')
  if(!shelves.children.length){
    shelves.innerHTML=levels.map((rank,i)=>`<div class="shelf drop" role="group" aria-label="Полка ${rank}" data-rank="${rank}" style="--tone:${tone(i,levels.length)}">
-     <div class="rank" aria-hidden="true">${rank}</div><div class="lane"></div></div>`).join('')
+     <div class="rank" aria-hidden="true">${rank}<small></small></div><div class="lane"></div></div>`).join('')
  }
  const lanes=new Map($$('.shelf').map(el=>[el.dataset.rank,el.querySelector('.lane')]))
  if(!board.readonly)lanes.set(null,$('.tray'))
@@ -312,6 +317,12 @@ function drawBoard(){
    oldCards.delete(item.id)
  }
  for(const node of oldCards.values())node.remove()
+ for(const shelf of $$('.shelf')){
+   const n=cursors.get(shelf.dataset.rank)||0
+   const total=n?count(n):''
+   shelf.querySelector('.rank small').textContent=total
+   shelf.setAttribute('aria-label','Полка '+shelf.dataset.rank+(total?' · '+total:''))
+ }
  if(!board.readonly){
    const n=cursors.get(null)||0
    const tray=lanes.get(null)
@@ -555,10 +566,10 @@ function setRank(rank){
 }
 function save(){
  if(persist(board))toast('Тир-лист сохранён в этом браузере')
- else popup('saveError','Браузер не сохранил список',`<p class="sub">Скачай резервную копию, прежде чем закрыть страницу.</p>${backupButton()}`)
+ else popup('saveError','Браузер не сохранил список',`<p class="sub">Экспортируй тир-лист, прежде чем закрыть страницу.</p>${backupButton()}`)
 }
 function backupButton(){
- return btn('backup','Скачать копию JSON','download','glass full')
+ return btn('backup','Экспортировать тир-лист','download','glass full')
 }
 function downloadBackup(source,button){
  if(!source){
@@ -575,10 +586,11 @@ function downloadBackup(source,button){
    source.backedUp=true
    watchDrafts()
  }
- if(button.dataset.action==='backupSaved'){
-   $('#downloadStatus').textContent='Скачивание копии «'+source.title+'» началось'
-   button.innerHTML=icon('check')+'JSON'
-   setTimeout(()=>{if(button.isConnected)button.innerHTML=icon('download')+'JSON'},1800)
+ const status=$('#downloadStatus')
+ if(status){
+   status.textContent='Началось скачивание тир-листа «'+source.title+'»'
+   button.querySelector('svg').outerHTML=icon('check')
+   setTimeout(()=>{if(button.isConnected)button.querySelector('svg').outerHTML=icon('download')},1800)
  }
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -595,16 +607,16 @@ modal.addEventListener('change',async event=>{
  try{
    $('#importError').textContent=''
    if(file.size>maxFile){
-     $('#importError').textContent='Размер копии не должен превышать 1,5 МБ.'
+     $('#importError').textContent='Размер файла не должен превышать 1,5 МБ.'
      return
    }
    const data=parseBackup(await file.text())
    if(input.isConnected&&modal.open){
      openCopy(data)
-     if(!drafts.size)toast('Копия из JSON открыта для редактирования')
+     if(!drafts.size)toast('Тир-лист импортирован как отдельная копия')
    }
  }catch{
-   if(input.isConnected)$('#importError').textContent='Не удалось прочитать копию. Выбери JSON, сохранённый в TierStack. Твои списки не изменились.'
+   if(input.isConnected)$('#importError').textContent='Не удалось открыть файл. Выбери тир-лист, экспортированный из TierStack. Твои списки не изменились.'
  }finally{input.value=''}
 })
 async function share(button){
@@ -620,9 +632,9 @@ async function share(button){
    if(b!==board)return
    popup('link','Поделиться тир-листом',`<p class="sub">В ссылке только игры с оценкой. После правок отправь новую ссылку. Старую копию отозвать нельзя.</p>
    <div class="field"><input readonly aria-label="Ссылка на тир-лист" value="${esc(url)}">${btn('copy','Копировать','copy','primary')}</div>
-   ${b.diskError?'<p class="error" role="alert">Оригинал не сохранился. Скачай копию JSON.</p>'+backupButton():''}`)
+   ${b.diskError?'<p class="error" role="alert">Оригинал не сохранился. Экспортируй тир-лист, чтобы не потерять изменения.</p>'+backupButton():''}`)
  }catch{
-   if(b===board)popup('linkError','Не удалось создать ссылку',`<p class="sub">Попробуй скачать рейтинг как картинку. Для переноса всех игр вместе с неоценёнными подойдёт JSON.</p>${btn('export','Скачать PNG','png','primary full')}${backupButton()}`)
+   if(b===board)popup('linkError','Не удалось создать ссылку',`<p class="sub">Попробуй скачать рейтинг как картинку. Чтобы перенести все игры вместе с неоценёнными, экспортируй тир-лист.</p>${btn('export','Скачать PNG','png','primary full')}${backupButton()}`)
  }finally{button.disabled=false}
 }
 function invalidField(selector,message){
@@ -638,8 +650,14 @@ modal.addEventListener('input',event=>{
  $('.error').textContent=''
 })
 function manage(){
- popup('manage','Настройки тир-листа',`<p class="sub">Копия JSON включает все игры, даже без оценки. Открой её через «Мои тир-листы» в любом браузере.</p>
- ${btn('rename','Изменить название','pen','glass full')}${backupButton()}${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
+ const row=(action,ico,label,note)=>btn(action,`<span>${label}<small>${note}</small></span>`,ico,'setting',`aria-label="${label}"`)
+ popup('manage','Настройки тир-листа',`<div class="settings">
+   ${row('rename','pen','Изменить название',esc(board.title))}
+   ${row('backup','download','Экспортировать тир-лист','Скачать все игры и оценки в одном файле')}
+   ${row('import','upload','Импортировать тир-лист','Открыть файл как отдельный список')}
+ </div>
+ ${fileControls()}
+ ${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
 }
 function rename(){
  popup('rename','Название тир-листа',`<div class="field"><input id="newTitle" value="${esc(board.title)}" maxlength="72" aria-labelledby="modalTitle" aria-describedby="nameError"></div><p class="error" id="nameError" role="alert"></p>${btn('renamed','Готово','','primary full')}`)

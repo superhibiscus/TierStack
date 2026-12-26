@@ -1939,7 +1939,7 @@ const catalog = [
   "platforms": "spxn",
   "genre": "Приключения",
   "series": "",
-  "alias": "агент 007,агент 007 first light,агент 007 ферст лайт,агент 007 фёрст лайт,007 фирст лайт,007 первый свет,агент 007 первый свет,agent 007 first light,James Bond 007 First Light,Джеймс Бонд 007,Бонд 007",
+  "alias": "агент 007,агент 007 first light,агент 007 ферст лайт,агент 007 фирст лайт,007 первый свет,агент 007 первый свет,agent 007 first light,James Bond 007 First Light,Джеймс Бонд 007 First Light,Бонд 007",
   "msIds": [
    "9PN198B459VB",
    "9NPF9F0DCVKS",

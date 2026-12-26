@@ -217,6 +217,24 @@ test('Загрузка модулей, разные оценки и перета
  assert.equal(series(entry(board.items[1])).some(v=>v.id==='883710'),true)
  `)
 })
+test('Настройки и библиотека предлагают перенос тир-листа без технических терминов',()=>{
+ editorTest(`
+ board=emptyBoard('points')
+ board.title='<Мой тир-лист>'
+ persist(board)
+ let dialog
+ popup=(kind,title,html)=>{dialog=html}
+ for(const open of [manage,showLists]){
+   open()
+   assert.match(dialog,/Экспортировать тир-лист/)
+   assert.match(dialog,/Импортировать тир-лист/)
+   assert.equal((dialog.match(/id="importFile"/g)||[]).length,1)
+   assert.match(dialog,/&lt;Мой тир-лист&gt;/)
+   assert.doesNotMatch(dialog,/JSON|<Мой тир-лист>/)
+ }
+ assert.doesNotMatch(backupButton(),/JSON/)
+ `)
+})
 test('Меню на главной скачивает нужный список и удаляет только подтверждённую версию',()=>{
  editorTest(`
  const first=emptyBoard('points'),second=emptyBoard('ranks')
