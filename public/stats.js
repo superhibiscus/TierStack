@@ -49,7 +49,7 @@ function genreChart({finished,rows,unfinished}){
    offset+=part
    return arc
  })
- const key=visible.map((row,i)=>`<li><i style="background:${chartColor(row,i)}"></i>${esc(row.label)}<b>${percent(row.size,finished)}</b></li>`)
+ const key=visible.map((row,i)=>`<li><i style="background:${chartColor(row,i)}"></i><span>${esc(row.label)}</span><b>${percent(row.size,finished)}</b></li>`)
  return `<div class="donut">
    <svg viewBox="0 0 108 108" aria-hidden="true" fill="none" stroke-width="10">${arcs.join('')}</svg>
    <strong>${finished}</strong><span>пройдено</span>
@@ -66,8 +66,8 @@ function drawStats(list){
 function genreDetails(row,index,total){
  const games=row.games.map(g=>`<li><span>${esc(g.name)}${g.year?` <small>${esc(g.year)}</small>`:''}</span><b>${esc(g.rank)}</b></li>`).join('')
  return `<details class="genreRow">
-   <summary><span>${esc(row.label)} <small>${count(row.size)}</small></span><b>${percent(row.size,total)}</b>${icon('down',16)}
-    <i aria-hidden="true"><i style="background:${chartColor(row,index)};width:${100*row.size/total}%"></i></i>
+   <summary><span><span>${esc(row.label)}</span> <small>${count(row.size)}</small></span><b>${percent(row.size,total)}</b>
+    <i aria-hidden="true"><i style="background:${chartColor(row,index)};width:${100*row.size/total}%"></i></i>${icon('down',17)}
    </summary><ul>${games}</ul>
  </details>`
 }
@@ -76,16 +76,16 @@ function showStats(list){
  const data=boardStats(list)
  const facts=[['Всего игр',data.total],['Пройдено',data.finished]]
  if(data.average!==null)facts.push(['Средний балл',statNumber.format(data.average)])
- const other=[['Без оценки',data.unrated],['С оценкой, не пройдены',data.unfinished],
+ const other=[['Без оценки',data.unrated],['Не пройдены',data.unfinished],
    ...(list.statuses||[]).map(id=>[shelfTitle(id),data[id]])]
  const breakdown=data.rows.map((row,index)=>genreDetails(row,index,data.finished)).join('')
- popup('stats','Статистика',`<div class="statsDetails">
+ popup('stats','Статистика',`<div class="statsDetails" role="region" aria-label="Показатели и жанры" tabindex="0">
    <div class="statsTotals">
     <dl>${facts.map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>
     ${data.finished<data.total?`<div class="otherTotals">${other.filter(([,n])=>n).map(([label,n])=>`<span>${label} <b>${n}</b></span>`).join('')}</div>`:''}
    </div>
    <h3>Жанры пройденных игр</h3>
    ${breakdown||'<p class="statsEmpty">Пока нет пройденных игр.</p>'}
-   <p class="statsNote">Игра с оценкой считается пройденной. Если ты не дошёл до конца, отключи «Игра пройдена» в карточке. Каждая игра учитывается один раз по основному жанру из каталога или магазина.${data.average!==null?' Средний балл учитывает только пройденные игры.':''}</p>
+   <p class="statsNote">${data.average!==null?'Доли жанров и средний балл считаются':'Доли жанров считаются'} только по пройденным играм. Каждая учитывается в одном жанре. Если ты поставил оценку до финала, отключи «Игра пройдена» в карточке.</p>
  </div>`)
 }

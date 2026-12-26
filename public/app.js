@@ -64,7 +64,7 @@ function toast(text){
 function popup(kind,title,html){
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
- modal.className=kind==='game'?'gameDialog':''
+ modal.className=kind==='game'?'gameDialog':kind==='stats'?'statsDialog':''
  const heading=`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
  const content=typeof html==='function'?html(heading):heading+html
  const close=circle('close','close','Закрыть','id="dismiss"')
@@ -220,7 +220,11 @@ function renderEditor(){
       <section class="inbox"><div class="bar"><h2>Без оценки</h2><span id="unrated"></span></div><div class="tray drop" data-rank=""></div></section>
      </div>
      <section class="panel statsPanel" aria-labelledby="statsTitle">
-       <div class="bar"><h2 id="statsTitle">Статистика</h2>${btn('stats','Подробнее'+icon('next',16),'','statsOpen','aria-label="Подробнее о статистике" aria-haspopup="dialog"')}</div>
+       <div class="bar"><h2 id="statsTitle">Статистика</h2>
+        <button class="statsOpen" data-action="stats" aria-label="Подробнее о статистике" aria-haspopup="dialog">
+         <span>Подробнее${icon('next',15)}</span>
+        </button>
+       </div>
        <div id="genreChart"></div>
      </section>
     </aside>`}
