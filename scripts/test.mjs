@@ -318,3 +318,14 @@ test('Render публикует только статические файлы �
   assert.doesNotMatch(file('public/'+source+'.js','utf8'),/fetch\(['"]\/?api\/|\/api\/boards|DATABASE_URL/)
  }
 })
+
+test('Пример из README открывается и передаёт по ссылке только игры с оценкой',async()=>{
+ const c=client(),b=c.parseBackup(file('docs/example.json','utf8'))
+ assert.equal(b.items.length,29)
+ assert.equal(b.items.filter(i=>i.rank===null).length,5)
+ assert.ok(c.persist(b))
+ const snapshot=await c.readLink((await c.boardLink(b)).split('#/')[1])
+ assert.equal(snapshot.items.length,24)
+ assert.equal(snapshot.readonly,true)
+ assert.equal(c.loadBoard(b.id).items.length,29)
+})

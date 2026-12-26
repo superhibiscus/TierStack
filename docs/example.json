@@ -1,0 +1,182 @@
+{
+  "format": "TierStack",
+  "version": 1,
+  "mode": "ranks",
+  "title": "Любимые игры",
+  "items": [
+    {
+      "id": "1245620",
+      "rank": "S",
+      "name": "Elden Ring",
+      "year": "2022"
+    },
+    {
+      "id": "2050650",
+      "rank": "S",
+      "name": "Resident Evil 4",
+      "year": "2023"
+    },
+    {
+      "id": "1174180",
+      "rank": "S",
+      "name": "Red Dead Redemption 2",
+      "year": "2018"
+    },
+    {
+      "id": "620",
+      "rank": "S",
+      "name": "Portal 2",
+      "year": "2011"
+    },
+    {
+      "id": "1145360",
+      "rank": "S",
+      "name": "Hades",
+      "year": "2020"
+    },
+    {
+      "id": "292030",
+      "rank": "S",
+      "name": "The Witcher 3: Wild Hunt",
+      "year": "2015"
+    },
+    {
+      "id": "367520",
+      "rank": "A",
+      "name": "Hollow Knight",
+      "year": "2017"
+    },
+    {
+      "id": "1593500",
+      "rank": "A",
+      "name": "God of War",
+      "year": "2018"
+    },
+    {
+      "id": "814380",
+      "rank": "A",
+      "name": "Sekiro: Shadows Die Twice",
+      "year": "2019"
+    },
+    {
+      "id": "1086940",
+      "rank": "A",
+      "name": "Baldur’s Gate 3",
+      "year": "2023"
+    },
+    {
+      "id": "220",
+      "rank": "A",
+      "name": "Half-Life 2",
+      "year": "2004"
+    },
+    {
+      "id": "413150",
+      "rank": "A",
+      "name": "Stardew Valley",
+      "year": "2016"
+    },
+    {
+      "id": "1145350",
+      "rank": "A",
+      "name": "Hades II",
+      "year": "2025"
+    },
+    {
+      "id": "1551360",
+      "rank": "B",
+      "name": "Forza Horizon 5",
+      "year": "2021"
+    },
+    {
+      "id": "379720",
+      "rank": "B",
+      "name": "DOOM",
+      "year": "2016"
+    },
+    {
+      "id": "374320",
+      "rank": "B",
+      "name": "Dark Souls III",
+      "year": "2016"
+    },
+    {
+      "id": "264710",
+      "rank": "B",
+      "name": "Subnautica",
+      "year": "2018"
+    },
+    {
+      "id": "1817070",
+      "rank": "B",
+      "name": "Marvel’s Spider-Man Remastered",
+      "year": "2020"
+    },
+    {
+      "id": "812140",
+      "rank": "C",
+      "name": "Assassin’s Creed Odyssey",
+      "year": "2018"
+    },
+    {
+      "id": "105600",
+      "rank": "C",
+      "name": "Terraria",
+      "year": "2011"
+    },
+    {
+      "id": "848450",
+      "rank": "C",
+      "name": "Subnautica: Below Zero",
+      "year": "2021"
+    },
+    {
+      "id": "1240440",
+      "rank": "D",
+      "name": "Halo Infinite",
+      "year": "2021"
+    },
+    {
+      "id": "252490",
+      "rank": "D",
+      "name": "Rust",
+      "year": "2018"
+    },
+    {
+      "id": "1506830",
+      "rank": "F",
+      "name": "FIFA 22",
+      "year": "2021"
+    },
+    {
+      "id": "1091500",
+      "rank": null,
+      "name": "Cyberpunk 2077",
+      "year": "2020"
+    },
+    {
+      "id": "2358720",
+      "rank": null,
+      "name": "Black Myth: Wukong",
+      "year": "2024"
+    },
+    {
+      "id": "1903340",
+      "rank": null,
+      "name": "Clair Obscur: Expedition 33",
+      "year": "2025"
+    },
+    {
+      "id": "2124490",
+      "rank": null,
+      "name": "Silent Hill 2",
+      "year": "2024"
+    },
+    {
+      "id": "883710",
+      "rank": null,
+      "name": "Resident Evil 2",
+      "year": "2019"
+    }
+  ]
+}
