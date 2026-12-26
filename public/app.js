@@ -8,7 +8,14 @@ const offlineFile=location.protocol==='file:'
 const onlineCharts=!offlineFile&&location.protocol==='https:'
 const steam=steamFeed()
 let chartTimer,shownChart
+const statusMeta={
+ playing:{label:'Прохожу',color:'#bba4ff'},
+ dropped:{label:'Дропнул',color:'#a9a9b5'}
+}
+const shelfTitle=id=>statusMeta[id]?.label||id
 const paths={
+ playing:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4Z',
+ dropped:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9h6v6H9Z',
  folder:'M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 2h18',
  plus:'M12 5v14M5 12h14',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1-1.5 2.4m0 3v.1',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42',
@@ -85,13 +92,23 @@ function altButton(){
 function howItWorks(inEditor=false){
  const steps=[
    ['search','Найди игру','Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в «Без оценки».'],
-   ['stack','Поставь оценку','Перетащи игру на полку или нажми на обложку и выбери оценку. На телефоне для переноса сначала удерживай обложку.'],
+   ['stack','Выбери полку','Перетащи обложку или выбери полку в карточке игры. На телефоне сначала удерживай обложку. В настройках можно включить «Прохожу» и «Дропнул».'],
    ['pen','Измени порядок','Передвинь игру внутри полки. Номер под обложкой покажет её новое место. Можно также открыть игру и нажать «Раньше» или «Позже».'],
-   ['save','Сохрани результат',offlineFile?'Список сохраняется в этом браузере. В настройках можно экспортировать его целиком. Кнопка «Скачать PNG» сохранит картинку с оценками.':'Список сохраняется в этом браузере. По ссылке из «Поделиться» друзья увидят текущие оценки. После изменений отправь новую ссылку.']
+   ['save','Сохрани результат',offlineFile?'Список сохраняется в этом браузере. В настройках можно экспортировать его целиком. Кнопка «Скачать PNG» сохранит картинку со всеми полками.':'Список сохраняется в этом браузере. По ссылке из «Поделиться» друзья увидят игры на полках. После изменений отправь новую ссылку.']
  ]
  popup('tutorial','Как это работает',`
  <div class="steps">${steps.map(([i,t,s])=>`<div><div class="symbol">${icon(i,22)}</div><div><h3>${t}</h3><p>${s}</p></div></div>`).join('')}</div>
  ${inEditor?btn('close','Понятно','','primary full'):btn('start','Создать тир-лист','plus','primary full')}`)
+}
+function shelfSwitches(list){
+ const switches=statusIds.map(id=>{
+   const {label,color}=statusMeta[id]
+   return `<label class="shelfSwitch" style="--tone:${color}">
+    ${icon(id,21)}${label}
+    <input type="checkbox" role="switch" name="shelf" value="${id}" ${list?.statuses?.includes(id)?'checked':''}>
+   </label>`
+ }).join('')
+ return `<fieldset class="shelfOptions"><legend>Дополнительные полки</legend><div>${switches}</div></fieldset>`
 }
 function choose(){
  selected=''
@@ -108,6 +125,7 @@ function choose(){
  }
  popup('choose','Выбери шкалу',`
  <div class="choices">${choice('ranks','По рангам')}${choice('points','По баллам')}</div>
+ ${shelfSwitches()}
  ${btn('create','Создать тир-лист','plus','primary full','disabled')}`)
 }
 function savedRow(b){
@@ -306,20 +324,29 @@ document.addEventListener('error',e=>{
 function card(item){
  const g=entry(item)
  const caption=item.rank===null?`<span class="caption">${esc(g.name)}</span><small>${esc(g.year||'—')}</small>`:''
- const label=[g.name,g.year,item.rank?'Полка '+item.rank:'Без оценки'].filter(Boolean).join(' · ')
+ const label=[g.name,g.year,item.rank?'Полка '+shelfTitle(item.rank):'Без оценки'].filter(Boolean).join(' · ')
  return `<button type="button" class="card" data-action="details" ${attr(g.id)} aria-label="${esc(label)}" title="${esc(label)}" draggable="false">${art(g)}${caption}</button>`
 }
-// Preserve card elements and cover images when the user moves one game.
+function shelfMarkup(id,index,scaleSize){
+ const status=statusMeta[id]
+ const title=shelfTitle(id)
+ const label=status?icon(id,23)+`<strong>${title}</strong>`:title
+ return `<div class="shelf drop${status?' statusShelf':''}" role="group" aria-label="Полка ${title}" data-rank="${id}" style="--tone:${status?.color||tone(index,scaleSize)}">
+   <div class="rank" aria-hidden="true">${label}<small></small></div><div class="lane"></div></div>`
+}
+// Keep cover nodes even when adding or removing optional shelves.
 function drawBoard(){
- const current=board.items,levels=ranks(board)
+ const current=board.items,levels=shelfIds(board)
  const shelves=$('.shelves')
- if(!shelves.children.length){
-   shelves.innerHTML=levels.map((rank,i)=>`<div class="shelf drop" role="group" aria-label="Полка ${rank}" data-rank="${rank}" style="--tone:${tone(i,levels.length)}">
-     <div class="rank" aria-hidden="true">${rank}<small></small></div><div class="lane"></div></div>`).join('')
+ const oldCards=new Map($$('#editor .card').map(el=>[el.dataset.id,el]))
+ const layout=levels.join(',')
+ if(shelves.dataset.layout!==layout){
+   shelves.dataset.layout=layout
+   const scaleSize=ranks(board).length
+   shelves.innerHTML=levels.map((id,i)=>shelfMarkup(id,i,scaleSize)).join('')
  }
  const lanes=new Map($$('.shelf').map(el=>[el.dataset.rank,el.querySelector('.lane')]))
  if(!board.readonly)lanes.set(null,$('.tray'))
- const oldCards=new Map($$('#editor .card').map(el=>[el.dataset.id,el]))
  const cursors=new Map()
  for(const item of current){
    const lane=lanes.get(item.rank)
@@ -349,7 +376,7 @@ function drawBoard(){
    const n=cursors.get(shelf.dataset.rank)||0
    const total=n?count(n):''
    shelf.querySelector('.rank small').textContent=total
-   shelf.setAttribute('aria-label','Полка '+shelf.dataset.rank+(total?' · '+total:''))
+   shelf.setAttribute('aria-label','Полка '+shelfTitle(shelf.dataset.rank)+(total?' · '+total:''))
  }
  if(!board.readonly){
    const n=cursors.get(null)||0
@@ -370,8 +397,10 @@ function updateRows(){
    const state=item?item.rank||'in':'out'
    if(!marker||row.dataset.state===state)continue
    row.dataset.state=state
-   marker.innerHTML=item?item.rank?esc(item.rank):icon('check',16):icon('plus',18)
-   const action=item?item.rank?'На полке '+item.rank:'В списке':'Добавить'
+   if(!item)marker.innerHTML=icon('plus',18)
+   else if(!item.rank)marker.innerHTML=icon('check',16)
+   else marker.innerHTML=statusMeta[item.rank]?icon(item.rank,20):esc(item.rank)
+   const action=item?item.rank?'На полке '+shelfTitle(item.rank):'В списке':'Добавить'
    const label=[action,row.querySelector('b').textContent,row.querySelector('small').textContent].filter(Boolean).join(' · ')
    row.title=label
    row.setAttribute('aria-label',label)
@@ -581,14 +610,24 @@ function rating(){
  const item=board.items.find(i=>i.id===dialogGame.id)
  if(!item)return ''
  const levels=ranks(board)
- if(board.readonly)return `<div class="sharedRating">Оценка автора <b style="--tone:${tone(levels.indexOf(item.rank),levels.length)}">${esc(item.rank)}</b></div>`
+ const status=statusMeta[item.rank]
+ if(board.readonly){
+   if(status)return `<div class="sharedRating">Статус у автора <b class="sharedStatus" style="--tone:${status.color}">${icon(item.rank)}${status.label}</b></div>`
+   return `<div class="sharedRating">Оценка автора <b style="--tone:${tone(levels.indexOf(item.rank),levels.length)}">${esc(item.rank)}</b></div>`
+ }
  const peers=board.items.filter(i=>i.rank===item.rank),position=peers.indexOf(item)
  const order=peers.length>1?`<div class="reorder" role="group" aria-label="Порядок игр">
    <span>Позиция ${position+1} из ${peers.length}</span>
    ${btn('earlier','Раньше','','glass',position?'':'disabled')}
    ${btn('later','Позже','','glass',position<peers.length-1?'':'disabled')}</div>`:''
- return `<div class="bar"><h3 id="rateLabel">Твоя оценка</h3>${item.rank?btn('clearRank','Снять оценку','reset','clearRating'):''}</div>
- <div class="rate" role="group" aria-labelledby="rateLabel">${levels.map((r,j)=>btn('rank',r,'',item.rank===r?'on':'',`data-rank="${r}" aria-pressed="${item.rank===r}" style="--tone:${tone(j,levels.length)}"`)).join('')}</div>${order}`
+ const option=(id,i)=>{
+   const meta=statusMeta[id],active=item.rank===id
+   return btn('rank',shelfTitle(id),meta?id:'',active?'on':'',
+     `data-rank="${id}" aria-pressed="${active}" style="--tone:${meta?.color||tone(i,levels.length)}"`)
+ }
+ const extra=board.statuses?.length?`<div class="statusChoices" role="group" aria-label="Статус игры">${board.statuses.map(option).join('')}</div>`:''
+ return `<div class="bar"><h3 id="rateLabel">${extra?'Оценка или статус':'Твоя оценка'}</h3>${item.rank?btn('clearRank',extra?'Сбросить':'Снять оценку','reset','clearRating'):''}</div>
+ <div class="rate" role="group" aria-labelledby="rateLabel">${levels.map(option).join('')}</div>${extra}${order}`
 }
 function refreshRating(selector){
  const el=$('#rating')
@@ -685,8 +724,8 @@ function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return
  move(dialogGame.id,rank)
  refreshRating(rank?`[data-action=rank][data-rank="${rank}"]`:'[data-action=rank]')
- if(rank)animate($('.rate .on'),[{transform:'scale(.91)'},{transform:'scale(1.05)',offset:.6},{transform:'none'}],210)
- $('#addedNote').textContent=rank?'Игра на полке '+rank:'Игра возвращена в «Без оценки»'
+ if(rank)animate($('#rating .on'),[{transform:'scale(.91)'},{transform:'scale(1.05)',offset:.6},{transform:'none'}],210)
+ $('#addedNote').textContent=rank?'Игра на полке '+shelfTitle(rank):'Игра возвращена в «Без оценки»'
  settle(dialogGame.id)
 }
 function save(){
@@ -748,14 +787,14 @@ async function share(button){
  const b=board
  persist(b)
  if(!b.items.some(i=>i.rank!==null)){
-   popup('share','Поставь первую оценку',`<p class="sub">По ссылке видны только игры на полках. Перетащи игру или выбери оценку в её карточке.</p>${btn('close','К списку','','primary full')}`)
+   popup('share',b.statuses?.length?'Положи игру на полку':'Поставь первую оценку',`<p class="sub">По ссылке видны только игры на полках. Перетащи игру или выбери полку в её карточке.</p>${btn('close','К списку','','primary full')}`)
    return
  }
  button.disabled=true
  try{
    const url=await boardLink(b)
    if(b!==board)return
-   popup('link','Поделиться тир-листом',`<p class="sub">В ссылке только игры с оценкой. После правок отправь новую ссылку. Старую копию отозвать нельзя.</p>
+   popup('link','Поделиться тир-листом',`<p class="sub">По ссылке видны все полки. Игры из «Без оценки» останутся у тебя. После правок отправь новую ссылку. Старую копию отозвать нельзя.</p>
    <div class="field"><input readonly aria-label="Ссылка на тир-лист" value="${esc(url)}">${btn('copy','Копировать','copy','primary')}</div>
    ${b.diskError?'<p class="error" role="alert">Оригинал не сохранился. Экспортируй тир-лист, чтобы не потерять изменения.</p>'+backupButton():''}`)
  }catch{
@@ -774,11 +813,28 @@ modal.addEventListener('input',event=>{
  event.target.removeAttribute('aria-invalid')
  $('.error').textContent=''
 })
+function applyShelf(id,enabled){
+ if(!board||board.readonly)return
+ toggleShelf(board,id,enabled)
+ persist(board)
+ drawBoard()
+}
+modal.addEventListener('change',({target})=>{
+ if(modalState!=='manage'||!target.matches('.shelfSwitch input')||board.readonly)return
+ const id=target.value
+ if(!target.checked&&board.items.some(i=>i.rank===id)){
+   popup('disableShelf',`Отключить «${shelfTitle(id)}»?`,`
+    <p class="sub">Игры с этой полки вернутся в «Без оценки». Их можно будет снова расставить в любой момент.</p>
+    <div class="actions">${btn('manage','Отмена')}${btn('disableShelf','Отключить','','primary',attr(id))}</div>`)
+   return
+ }
+ applyShelf(id,target.checked)
+})
 function manage(){
  const row=(action,ico,label,note)=>btn(action,`<span>${label}<small>${note}</small></span>`,ico,'setting',`aria-label="${label}"`)
- popup('manage','Настройки тир-листа',`<div class="settings">
+ popup('manage','Настройки тир-листа',`${shelfSwitches(board)}<div class="settings">
    ${row('rename','pen','Изменить название',esc(board.title))}
-   ${row('backup','download','Экспортировать тир-лист','Скачать все игры и оценки в одном файле')}
+   ${row('backup','download','Экспортировать тир-лист','Скачать все игры и полки в одном файле')}
    ${row('import','upload','Импортировать тир-лист','Открыть файл как отдельный список')}
  </div>
  ${fileControls()}
@@ -816,6 +872,7 @@ function erase(id){
 }
 function start(){
  const created=emptyBoard(selected)
+ created.statuses=$$('.shelfSwitch input:checked').map(input=>input.value)
  const names=new Set(savedBoards().map(b=>b.title))
  for(let i=2;names.has(created.title);i++)created.title='Мой тир-лист '+i
  persist(created)
@@ -871,6 +928,10 @@ async function act(button){
      board.title=$('#newTitle').value.trim();persist(board)
      updateTitle();return closeModal()
    case 'manage':return manage()
+   case 'disableShelf':
+     if(modalState!=='disableShelf'||board.readonly)return
+     applyShelf(id,false)
+     return manage()
    case 'delete':return confirmDelete(id)
    case 'erase':return erase(id)
    case 'save':return save()

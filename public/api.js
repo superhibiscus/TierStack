@@ -6,6 +6,14 @@ const escapeHTML=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;',
 const base64url=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
 const rand=n=>base64url(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))))
 const ranks=b=>b.mode==='ranks'?['S','A','B','C','D','F']:['10','9','8','7','6','5','4','3','2','1']
+// A card occupies one shelf. Statuses are optional destinations outside the rating scale.
+const statusIds=['playing','dropped']
+const shelfIds=b=>[...ranks(b),...(b.statuses||[])]
+function toggleShelf(b,id,enabled){
+  if(b.readonly||!statusIds.includes(id))return
+  b.statuses=statusIds.filter(key=>key===id?enabled:b.statuses?.includes(key))
+  if(!enabled)for(const item of b.items)if(item.rank===id)item.rank=null
+}
 const emptyBoard=mode=>({id:rand(10),mode,title:'Мой тир-лист',items:[],modified:Date.now()})
 const msImage=url=>typeof url==='string'&&/^https:\/\/store-images\.s-microsoft\.com\/image\/apps\.[\w.-]{8,500}$/.test(url)
 const directCover=g=>/^\d+$/.test(g.id)?'https://cdn.cloudflare.steamstatic.com/steam/apps/'+g.id+'/library_600x900.jpg':msImage(g.art)?g.art+'?w=400&h=600':''
@@ -76,7 +84,11 @@ function requireValue(valid){
 function cleanBoard(input){
   requireValue(input && ['points','ranks'].includes(input.mode) && Array.isArray(input.items) && input.items.length<=maxGames)
   requireValue(typeof input.title==='string' && input.title.trim() && input.title.length<=72)
-  const levels=ranks(input),seen=new Set()
+  const {statuses=[]}=input
+  requireValue(Array.isArray(statuses)&&statuses.length<=statusIds.length)
+  const enabled=statusIds.filter(id=>statuses.includes(id))
+  requireValue(enabled.length===statuses.length)
+  const levels=shelfIds(input),seen=new Set()
   const items=input.items.map(i=>{
     requireValue(i && typeof i.id==='string' && !seen.has(i.id) && (i.rank===null||levels.includes(i.rank)))
     const {id,rank}=i
@@ -94,7 +106,7 @@ function cleanBoard(input){
     }
     return row
   })
-  return {mode:input.mode,title:input.title.trim(),items}
+  return {mode:input.mode,title:input.title.trim(),items,...(enabled.length?{statuses:enabled}:{})}
 }
 // Keep unsaved edits accessible while navigating within this tab.
 const drafts=new Map()
@@ -180,9 +192,11 @@ function parseBackup(text){
 
 // The URL fragment is never sent to the static host. Exclude the unranked tray.
 async function boardLink(b){
-  const {title,mode,items}=cleanBoard(b)
-  const rated=items.filter(i=>i.rank!==null).map(i=>byId.has(i.id)?[i.id,i.rank]:i)
-  const text=JSON.stringify([b.id,mode,title,rated])
+  const {title,mode,items,statuses}=cleanBoard(b)
+  const placed=items.filter(i=>i.rank!==null).map(i=>byId.has(i.id)?[i.id,i.rank]:i)
+  const data=[b.id,mode,title,placed]
+  if(statuses)data.push(statuses)
+  const text=JSON.stringify(data)
   let bytes=new TextEncoder().encode(text),kind='j'
   if(typeof CompressionStream!=='undefined'){
     const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))
@@ -212,11 +226,11 @@ async function readLink(value){
     bytes=await new Blob(parts).arrayBuffer()
   }
   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-  requireValue(Array.isArray(data) && data.length===4)
-  const [id,mode,title,rows]=data
+  requireValue(Array.isArray(data) && (data.length===4||data.length===5))
+  const [id,mode,title,rows,statuses]=data
   requireValue(boardId(id) && Array.isArray(rows) && rows.length<=maxGames)
   const items=rows.map(row=>Array.isArray(row)?{id:row[0],rank:row[1]}:row)
-  const b=cleanBoard({mode,title,items})
+  const b=cleanBoard({mode,title,items,statuses})
   requireValue(b.items.every(i=>i.rank!==null))
   return {...b,id,readonly:true}
 }

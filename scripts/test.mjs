@@ -11,7 +11,7 @@ function client(compress=true,globals={}){
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
+ globalThis.returnValue={steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
  `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,setTimeout,clearTimeout,...globals})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
@@ -170,6 +170,50 @@ for(const mode of ['points','ranks'])test('Личный список, ссылк
  author.localStorage.removeItem('ts:board:'+b.id)
  assert.equal(author.loadBoard(b.id),null)
  assert.equal((await friend.readLink(link.split('#/')[1])).items.length,2)
+})
+for(const mode of ['points','ranks'])test('Независимые полки, перенос и просмотр статусов · '+mode,async()=>{
+ const c=client(mode==='points'),b=c.emptyBoard(mode)
+ const scale=[...c.ranks(b)]
+ const snapshot=async()=>c.readLink((await c.boardLink(b)).split('#/')[1])
+ assert.deepEqual([...c.shelfIds(b)],scale)
+ assert.equal('statuses' in JSON.parse(c.backupJSON(b)),false)
+ c.toggleShelf(b,'dropped',true)
+ assert.deepEqual([...c.shelfIds(b)],[...scale,'dropped'])
+ c.toggleShelf(b,'playing',true)
+ assert.deepEqual([...c.ranks(b)],scale)
+ assert.deepEqual([...c.shelfIds(b)],[...scale,'playing','dropped'])
+ b.items=[{id:'620',rank:'playing'},{id:'2050650',rank:'dropped'},{id:'1091500',rank:null}]
+ assert.ok(c.persist(b))
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b))]){
+   assert.deepEqual([...copy.statuses],['playing','dropped'])
+   assert.deepEqual(Array.from(copy.items,i=>i.rank),['playing','dropped',null])
+ }
+ const guest=await snapshot()
+ c.toggleShelf(guest,'playing',false)
+ assert.ok(guest.readonly)
+ assert.deepEqual([...guest.statuses],['playing','dropped'])
+ assert.deepEqual(Array.from(guest.items,i=>i.rank),['playing','dropped'])
+ c.toggleShelf(b,'playing',false)
+ assert.deepEqual(b.items.map(i=>i.rank),[null,'dropped',null])
+ assert.equal((await snapshot()).items.length,1)
+ c.toggleShelf(b,'playing',true)
+ const emptyShelf=await snapshot()
+ assert.deepEqual([...emptyShelf.statuses],['playing','dropped'])
+ assert.equal(emptyShelf.items.length,1)
+ c.toggleShelf(b,'dropped',false)
+ c.toggleShelf(b,'playing',false)
+ assert.ok(b.items.every(i=>i.rank===null))
+ assert.equal('statuses' in c.cleanBoard(b),false)
+})
+test('Отклоняются неизвестные, повторные и выключенные полки',async()=>{
+ const c=client(),b=c.emptyBoard('points')
+ for(const statuses of [null,'playing',['other'],['playing','playing'],['1']]){
+   assert.throws(()=>c.cleanBoard({...b,statuses}))
+ }
+ b.items=[{id:'620',rank:'playing'}]
+ assert.throws(()=>c.cleanBoard(b))
+ const data=[b.id,b.mode,'Test',[['620','playing']],['dropped']]
+ await assert.rejects(c.readLink('s1.j'+Buffer.from(JSON.stringify(data)).toString('base64url')))
 })
 test('Сжатие большого списка и совместимость без сжатия',async()=>{
  for(const compress of [true,false]){
@@ -350,6 +394,27 @@ test('В окне игры видна оценка, пустые разделы 
  assert.equal(related(dialogGame),'')
  `)
 })
+test('Карточка показывает только включённые статусы и одну выбранную полку',()=>{
+ editorTest(`
+ board=emptyBoard('ranks')
+ dialogGame=byId.get('620')
+ board.items=[{id:dialogGame.id,rank:'S'}]
+ assert.doesNotMatch(rating(),/statusChoices/)
+ const regular=rating().split('class="rate"')[1]
+ toggleShelf(board,'playing',true)
+ assert.ok(rating().includes(regular))
+ assert.doesNotMatch(rating(),/Дропнул/)
+ drawBoard=()=>{}
+ move(dialogGame.id,'playing')
+ assert.equal((rating().match(/aria-pressed="true"/g)||[]).length,1)
+ assert.match(rating(),/data-rank="playing" aria-pressed="true"/)
+ assert.match(card(board.items[0]),/Полка Прохожу/)
+ assert.match(shelfSwitches(board),/value="playing" checked/)
+ board.readonly=true
+ assert.match(rating(),/Статус у автора.+Прохожу/)
+ assert.doesNotMatch(rating(),/button/)
+ `)
+})
 test('Настройки и библиотека предлагают перенос тир-листа без технических терминов',()=>{
  editorTest(`
  board=emptyBoard('points')
@@ -423,7 +488,7 @@ test('Игры одного названия различимы по году, �
    setAttribute(k,v){if(k==='aria-label')labels.push(v)},
    querySelector(k){return {textContent:k==='b'?'Resident Evil 4':year}}
  }))
- const run=runInNewContext(component('function updateRows','function result(')+';updateRows',{
+ const run=runInNewContext(component('const statusMeta','const paths=')+component('function updateRows','function result(')+';updateRows',{
    $$:()=>rows,catalogId:i=>i.id,board:{items:[{id:'2005',rank:'S'}]},icon:()=>'',esc:s=>s
  })
  run()
@@ -487,6 +552,8 @@ test('Создание сразу открывает выбор шкалы, ин
  assert.match(shown.html,/data-id="points"/)
  assert.match(shown.html,/data-id="ranks"/)
  assert.match(shown.html,/data-action="create" disabled/)
+ assert.equal((shown.html.match(/role="switch"/g)||[]).length,2)
+ assert.doesNotMatch(shown.html,/ checked/)
  assert.doesNotMatch(shown.html,/steps|Далее|Назад/)
  act({dataset:{action:'tutorial'}})
  assert.match(shown.html,/class="steps"/)

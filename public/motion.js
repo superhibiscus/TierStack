@@ -50,7 +50,8 @@ function position(d){
  const x=Math.min(innerWidth-76,Math.max(8,d.x+(d.touch?-32:16)))
  const y=Math.min(innerHeight-123,Math.max(8,d.y-(d.touch?148:76)))
  d.ghost.style.transform=`translate3d(${x}px,${y}px,0)`+(reduced.matches?'':' rotate(4deg)')
- d.badge.style.transform=`translate3d(${x+32}px,${y+87}px,0) translateX(-50%)`
+ const badgeX=statusMeta[d.zone?.dataset.rank]?Math.max(76,Math.min(innerWidth-76,x+32)):x+32
+ d.badge.style.transform=`translate3d(${badgeX}px,${y+87}px,0) translateX(-50%)`
 }
 // Measure layout slots, never the translated covers. Crossing a card can't
 // move its own hit target. A wrapped row has its own first and last slots.
@@ -99,7 +100,7 @@ function preview(d,target){
  zone.classList.add('over')
  const rank=zone.dataset.rank
  d.badge.hidden=false
- d.badge.textContent=(rank?rank+' · ':'')+'№ '+(index+1)
+ d.badge.textContent=(rank?shelfTitle(rank)+' · ':'')+'№ '+(index+1)
  if(from>=0){
    // Move neighbours into the vacated slot without changing the saved order.
    for(let i=Math.min(index,from);i<=Math.max(index,from);i++){
@@ -119,8 +120,8 @@ function track(){
  if(!d)return
  d.frame=null
  const target=targetAt(d)
- position(d)
  preview(d,target)
+ position(d)
  // Continue scrolling at the edge even when a finger stops moving.
  const tray=target.zone?.matches('.tray')?target.zone:null
  if(tray){
@@ -161,7 +162,7 @@ function finish(cancel,event){
  if(target?.zone&&board&&!board.readonly){
    const rank=target.zone.dataset.rank||null
    if(target.index!==target.from)move(d.id,rank,target.before?.dataset.id)
-   $('#searchMessage').textContent=(rank?'Полка '+rank:'Без оценки')+' · Позиция '+(target.index+1)
+   $('#searchMessage').textContent=(rank?'Полка '+shelfTitle(rank):'Без оценки')+' · Позиция '+(target.index+1)
  }
  document.body.classList.remove('dragging')
  settle(d.id,r)
