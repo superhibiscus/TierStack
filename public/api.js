@@ -56,35 +56,83 @@ function cleanBoard(input){
   })
   return {mode:input.mode,title:input.title.trim(),items}
 }
+// Keep unsaved edits accessible while navigating within this tab.
+const drafts=new Map()
+const boardKey=id=>'ts:board:'+id
+const storedBoard=id=>JSON.parse(localStorage.getItem(boardKey(id))??'null')
+// Existing lists from before revision tracking only have a modification time.
+const revisionOf=row=>row ? row.revision || 'old-'+row.modified : null
 function loadBoard(id){
   if(!boardId(id))return null
+  if(drafts.has(id))return drafts.get(id)
   try{
-    const b=JSON.parse(localStorage.getItem('ts:board:'+id))
+    const b=storedBoard(id)
     if(b?.id!==id)return null
-    return {...cleanBoard(b),id,modified:Number.isFinite(b.modified)?b.modified:Date.now()}
+    return {...cleanBoard(b),id,revision:revisionOf(b),modified:Number.isFinite(b.modified)?b.modified:Date.now()}
   }catch{return null}
 }
 function savedBoards(){
+  const ids=new Set(drafts.keys())
   try{
-    return Object.keys(localStorage).filter(k=>k.startsWith('ts:board:')).map(k=>loadBoard(k.slice(9))).filter(Boolean).sort((a,b)=>b.modified-a.modified)
-  }catch{return []}
+    for(const key of Object.keys(localStorage))if(key.startsWith('ts:board:'))ids.add(key.slice(9))
+  }catch{} // Storage may be disabled even for reads.
+  return [...ids].map(loadBoard).filter(Boolean).sort((a,b)=>b.modified-a.modified)
+}
+function copyTitle(title,force=false){
+  const used=new Set(savedBoards().map(b=>b.title))
+  if(!force&&!used.has(title))return title
+  for(let n=1;;n++){
+    const suffix=n===1?' (копия)':' (копия '+n+')'
+    const name=title.slice(0,72-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd()+suffix
+    if(!used.has(name))return name
+  }
 }
 function persist(b){
-  if(b.readonly)return false
+  if(b.readonly||!boardId(b.id))return false
   b.modified=Date.now()
   try{
-    localStorage.setItem('ts:board:'+b.id,JSON.stringify({...cleanBoard(b),id:b.id,modified:b.modified}))
+    // A different tab saved or deleted this list. Keep its change and fork our edits.
+    if(revisionOf(storedBoard(b.id))!==(b.revision??null)){
+      drafts.delete(b.id)
+      b.id=rand(10)
+      b.title=copyTitle(b.title,true)
+      b.revision=null
+      b.forked=true
+    }
+    const revision=rand(10)
+    localStorage.setItem(boardKey(b.id),JSON.stringify({...cleanBoard(b),id:b.id,modified:b.modified,revision}))
+    b.revision=revision
     b.diskError=false
-  }catch{b.diskError=true}
+    drafts.delete(b.id)
+  }catch{
+    b.diskError=true
+    drafts.set(b.id,b)
+  }
   showSync(b)
   return !b.diskError
 }
+function deleteBoard(b){
+  if(!b||b.readonly||!boardId(b.id))return false
+  if(b.revision!=null){
+    if(revisionOf(storedBoard(b.id))!==b.revision)return false
+    localStorage.removeItem(boardKey(b.id))
+  }
+  drafts.delete(b.id)
+  return true
+}
 function backupJSON(b){
-  return JSON.stringify({format:'TierStack',version:1,...cleanBoard(b)},null,2)
+  return JSON.stringify({format:'TierStack',version:1,exportedAt:new Date().toISOString(),...cleanBoard(b)},null,2)
+}
+function backupName(title,date=new Date()){
+  const pad=n=>String(n).padStart(2,'0')
+  const day=[date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-')
+  const time=[date.getHours(),date.getMinutes(),date.getSeconds()].map(pad).join('-')
+  const name=title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/^\.+/,'').trim()
+  return (name||'TierStack')+' '+day+' '+time+'.json'
 }
 function parseBackup(text){
-  requireValue(text.length<=maxFile)
-  const data=JSON.parse(text)
+  requireValue(typeof text==='string'&&text.length<=maxFile)
+  const data=JSON.parse(text.replace(/^\uFEFF/,''))
   requireValue(data?.format==='TierStack'&&data.version===1)
   return {...emptyBoard(data.mode),...cleanBoard(data)}
 }

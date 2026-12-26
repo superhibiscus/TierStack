@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const esc=escapeHTML,editor=$('#editor'),modal=$('#modal'),home=$('#home')
-let board,selected,transient,routeToken=0,searchToken=0,searchTimer,toastTimer,dialogGame,modalState=''
+let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,toastTimer,dialogGame,modalState=''
 let modalOpener,queryRequest,remainingResults=[]
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
@@ -117,10 +117,10 @@ async function route(){
  editor.innerHTML='<div class="empty">Загружаем тир-лист…</div>'
  if(!location.hash.startsWith('#/'))return fallback()
  try{
-   const next=id.startsWith('s1.')?await readLink(id):transient?.id===id?transient:loadBoard(id)
+   const next=id.startsWith('s1.')?await readLink(id):loadBoard(id)
    if(token!==routeToken)return
    if(!next)return fallback()
-   transient=null;board=next;renderEditor();editor.focus({preventScroll:true})
+   board=next;renderEditor();editor.focus({preventScroll:true})
  }catch{if(token===routeToken)fallback()}
 }
 function renderEditor(){
@@ -195,9 +195,18 @@ function collapseSearch(){
    if(first)first.focus({preventScroll:true})
  }
 }
+function updateTitle(){
+ $('#boardTitle').textContent=board.title
+ $('.titleEdit').setAttribute('aria-label','Переименовать список «'+board.title+'»')
+ document.title=board.title+' · TierStack'
+}
 function showSync(b){
  if(b!==board||!$('.status'))return
- const msg=b.readonly?'Копия по ссылке':b.diskError?'Не удалось сохранить в браузере':'Сохранено в браузере'
+ if(b.forked&&location.hash!=='#/'+b.id){
+   history.replaceState(null,'','#/'+b.id)
+   updateTitle()
+ }
+ const msg=b.readonly?'Копия по ссылке':b.diskError?'Не удалось сохранить в браузере':b.forked?'Изменения из этой вкладки сохранены отдельно':'Сохранено в браузере'
  $('.status').textContent=count(b.items.length)+' · '+msg
 }
 function art(g,full=false){
@@ -497,14 +506,15 @@ function downloadBackup(){
  const file=new Blob([backupJSON(board)],{type:'application/json'})
  const a=document.createElement('a')
  a.href=URL.createObjectURL(file)
- a.download=board.title.replace(/[\\/:*?"<>|]/g,'-')+'.json'
+ a.download=backupName(board.title)
  a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function openCopy(data){
- transient={...emptyBoard(data.mode),...cleanBoard(data)}
- persist(transient)
- openList(transient.id)
+ const copy={...emptyBoard(data.mode),...cleanBoard(data)}
+ copy.title=copyTitle(copy.title)
+ persist(copy)
+ openList(copy.id)
 }
 modal.addEventListener('change',async event=>{
  if(event.target.id!=='importFile')return
@@ -557,16 +567,32 @@ function rename(){
  $('#newTitle').select()
 }
 function confirmDelete(id){
- const b=board?.id===id?board:read('board:'+id)
+ const b=modalState==='manage'?board:loadBoard(id)
+ if(!b||b.id!==id||b.readonly)return showLists()
+ deleteTarget=b
  popup('delete','Удалить тир-лист?',`<p class="sub">«${esc(b.title)}» будет удалён из этого браузера. Отправленные копии останутся доступны.</p><p class="error" role="alert"></p><div class="actions">${btn('close','Отмена')}${btn('erase','Удалить','trash','danger glass',attr(id))}</div>`)
 }
 function erase(id){
- localStorage.removeItem('ts:board:'+id)
+ if(deleteTarget?.id!==id)return
+ try{
+   if(!deleteBoard(deleteTarget)){
+     popup('changed','Список изменился',`<p class="sub">Другая вкладка изменила или удалила этот список. Проверь актуальную версию перед удалением.</p>${btn('lists','Мои тир-листы','folder','primary full')}`)
+     return
+   }
+ }catch{
+   $('#modal .error').textContent='Браузер не разрешил удалить список. Проверь доступ к данным сайта.'
+   return
+ }
+ deleteTarget=null
  if(board?.id===id&&!board.readonly)location.hash=''
  else{showLists();altButton()}
 }
 function start(){
- transient=emptyBoard(selected);persist(transient);openList(transient.id)
+ const created=emptyBoard(selected)
+ const names=new Set(savedBoards().map(b=>b.title))
+ for(let i=2;names.has(created.title);i++)created.title='Мой тир-лист '+i
+ persist(created)
+ openList(created.id)
 }
 async function act(button){
  const {action:a,id,rank}=button.dataset
@@ -616,7 +642,7 @@ async function act(button){
    case 'renamed':
      if(!$('#newTitle').value.trim())return invalidField('#newTitle','Введи название тир-листа.')
      board.title=$('#newTitle').value.trim();persist(board)
-     $('#boardTitle').textContent=board.title;$('.titleEdit').setAttribute('aria-label','Переименовать список «'+board.title+'»');document.title=board.title+' · TierStack';return closeModal()
+     updateTitle();return closeModal()
    case 'manage':return manage()
    case 'delete':return confirmDelete(id)
    case 'erase':return erase(id)

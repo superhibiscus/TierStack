@@ -2,13 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync as file} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+function memoryStorage(){
+ return {getItem(k){return this[k]??null},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
+}
 function client(compress=true){
- const localStorage={getItem(k){return this[k]},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
+ const localStorage=memoryStorage()
  const code=['catalog','steam','api'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,loadBoard,backupJSON,parseBackup,localStorage}
+ globalThis.returnValue={emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
  `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{})})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
@@ -84,11 +87,84 @@ test('При недоступном хранилище можно скачать
  assert.equal(b.diskError,true)
  assert.equal(c.parseBackup(c.backupJSON(b)).title,b.title)
 })
+test('Старое сохранение, две вкладки и защита от удаления свежих правок',()=>{
+ const c=client(),old=c.emptyBoard('points')
+ const key='ts:board:'+old.id
+ c.localStorage.setItem(key,JSON.stringify(old))
+ const active=c.loadBoard(old.id),other=c.loadBoard(old.id)
+ active.title='Новое название'
+ assert.ok(c.persist(active))
+ assert.ok(c.persist(active))
+ assert.equal(active.id,old.id)
+ assert.equal(c.deleteBoard(other),false)
+ other.items=[{id:'620',rank:'10'}]
+ assert.ok(c.persist(other))
+ assert.notEqual(other.id,old.id)
+ assert.equal(other.title,old.title+' (копия)')
+ assert.equal(c.loadBoard(old.id).title,active.title)
+ assert.equal(c.loadBoard(other.id).items[0].rank,'10')
+ assert.equal(c.savedBoards().length,2)
+ const stale=c.loadBoard(old.id)
+ assert.ok(c.deleteBoard(active))
+ assert.ok(c.persist(stale))
+ assert.notEqual(stale.id,old.id)
+ assert.equal(c.loadBoard(old.id),null)
+ assert.equal(c.savedBoards().length,2)
+})
+test('Черновик переживает переход на главную, после повторной записи остаётся один список',()=>{
+ const c=client(),b=c.emptyBoard('ranks')
+ c.persist(b)
+ const save=c.localStorage.setItem
+ c.localStorage.setItem=()=>{throw Error('quota')}
+ b.items=[{id:'620',rank:null}]
+ assert.equal(c.persist(b),false)
+ assert.equal(c.loadBoard(b.id).items.length,1)
+ assert.equal(c.savedBoards().length,1)
+ assert.ok(c.savedBoards()[0].diskError)
+ c.localStorage.setItem=save
+ assert.ok(c.persist(b))
+ assert.equal(b.diskError,false)
+ assert.equal(c.loadBoard(b.id).items.length,1)
+ assert.ok(c.deleteBoard(b))
+ assert.equal(c.savedBoards().length,0)
+})
+test('При запрете чтения и записи можно перенести и удалить черновик',()=>{
+ const c=client(),b=c.emptyBoard('points')
+ c.localStorage.getItem=()=>{throw Error('blocked')}
+ assert.equal(c.persist(b),false)
+ assert.equal(c.savedBoards()[0].id,b.id)
+ assert.equal(c.parseBackup(c.backupJSON(b)).mode,'points')
+ assert.ok(c.deleteBoard(b))
+ assert.equal(c.savedBoards().length,0)
+})
+test('Совместимость JSON v1, уникальные имена и отсутствие служебных полей',()=>{
+ const c=client(),b=c.emptyBoard('ranks')
+ b.title='🎮'.repeat(36)
+ b.items=[{id:'620',rank:'S'},{id:'uabcdefghijk',name:'Черновик',rank:null}]
+ c.persist(b)
+ const data=JSON.parse(c.backupJSON(b))
+ assert.ok(Number.isFinite(Date.parse(data.exportedAt)))
+ assert.deepEqual(Object.keys(data).sort(),['exportedAt','format','items','mode','title','version'])
+ delete data.exportedAt
+ const fromOld=c.parseBackup('\uFEFF'+JSON.stringify({...data,id:b.id,readonly:true,revision:b.revision}))
+ assert.notEqual(fromOld.id,b.id)
+ assert.equal(fromOld.revision,undefined)
+ assert.equal(fromOld.readonly,undefined)
+ assert.equal(fromOld.items[1].rank,null)
+ fromOld.title=c.copyTitle(fromOld.title)
+ assert.ok(fromOld.title.length<=72&&fromOld.title.isWellFormed())
+ c.persist(fromOld)
+ assert.match(c.copyTitle(b.title),/\(копия 2\)$/)
+ assert.equal(c.backupName('..Игра/№1?',new Date(2026,1,3,4,5,6)),'Игра-№1- 2026-02-03 04-05-06.json')
+ assert.throws(()=>c.parseBackup(JSON.stringify({...data,version:2})))
+ assert.throws(()=>c.parseBackup(JSON.stringify({...data,items:[{id:'620',rank:'10'}]})))
+ assert.equal(c.savedBoards().length,2)
+})
 test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
  const stub={classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
  const globals={
   document:{querySelector(){return stub},querySelectorAll(){return []},...stub,documentElement:stub,body:stub},window:{...stub,scrollTo(){}},
-  matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:{getItem(){return null},setItem(){}},
+  matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
  const code=['catalog','steam','api','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
