@@ -9,6 +9,15 @@ services:
       - type: rewrite
         source: /charts/story-week
         destination: https://api.steampowered.com/IStoreTopSellersService/GetWeeklyTopSellers/v1/
+      - type: rewrite
+        source: /catalog/steam/search
+        destination: https://api.steampowered.com/IStoreQueryService/SearchSuggestions/v1/
+      - type: rewrite
+        source: /catalog/steam/items
+        destination: https://api.steampowered.com/IStoreBrowseService/GetItems/v1/
+      - type: rewrite
+        source: /catalog/steam/details
+        destination: https://store.steampowered.com/api/appdetails
     headers:
       - path: /*
         name: X-Content-Type-Options
