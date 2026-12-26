@@ -131,6 +131,30 @@ test('007 First Light объединяет магазины и узнаёт ст
   assert.equal(c.platforms(detail),c.platforms(game))
  }
 })
+test('Silent Hill f объединяет издания Steam и Xbox, не смешивая игры, наборы и дополнения',async()=>{
+ const c=client(),f=c.byId.get('2947440'),second=c.byId.get('2124490')
+ for(const query of ['Silent Hill F','silent hill f','сайлент хилл ф','сайлент хил f','сайлент хилл эф']){
+   assert.equal(c.localSearch(query)[0]?.id,f.id,query)
+ }
+ assert.equal(c.localSearch('Silent Hill 2')[0].id,second.id)
+ assert.equal(c.platforms(f),'Steam · PlayStation · Xbox')
+ assert.ok(f.series&&f.series===second.series)
+ const xbox=code=>({id:'x'+code,name:'SILENT HILL f',year:'2025',platforms:'x'})
+ const found=['9N5NFRQV2HQQ','9NSLL5HCLH23','9NFP1HC2JXX2','9MZQ9BGNL7VK','9N5XVTVJNLHF'].map(xbox)
+ assert.equal(c.mergeStoreResults([f],found).length,0)
+ assert.deepEqual(Array.from(c.mergeStoreResults([],found),g=>g.id),[f.id])
+ assert.equal(c.catalogId({...xbox('9PNVDQKPJRQV'),name:second.name}),second.id)
+ const b=c.emptyBoard('points')
+ b.items=[{...found[0],rank:'9'}]
+ assert.ok(c.persist(b))
+ for(const list of [c.loadBoard(b.id),await c.readLink((await c.boardLink(b)).split('#/')[1])]){
+   const detail=c.entry(list.items[0])
+   assert.equal(detail.id,found[0].id)
+   assert.equal(detail.genre,'Ужасы')
+   assert.equal(c.platforms(detail),c.platforms(f))
+   assert.equal(c.coverURL(detail),'covers/2947440.webp')
+ }
+})
 test('Совпадение названия и года дополняет платформы, другой релиз остаётся отдельным',()=>{
  const c=client(),game=c.byId.get('230410')
  const xbox={id:'xABCDEFGHIJKL',name:game.name,year:game.year,platforms:'x'}
@@ -324,9 +348,77 @@ function editorTest(body){
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
- const code=['catalog','steam','api','popular','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\n'+body,globals)
 }
+test('Жанры и средний балл учитывают только пройденные игры текущего списка',()=>{
+ editorTest(`
+ board=emptyBoard('points')
+ assert.equal(boardStats(board).average,null)
+ assert.doesNotMatch(genreChart(boardStats(board)),/NaN|Infinity|%|<svg/)
+ board.statuses=['playing','dropped']
+ board.items=[
+   {id:'2947440',rank:'10'}, {id:'2124490',rank:'8'}, {id:'1091500',rank:'9'},
+   {id:'uabcdefghijk',name:'<test>',rank:'7'}, {id:'2050650',rank:'1',unfinished:true},
+   {id:'620',rank:'playing'}, {id:'1145360',rank:'dropped'}, {id:'1245620',rank:null}
+ ]
+ const info=boardStats(board)
+ assert.equal(info.total,8)
+ assert.equal(info.finished,4)
+ assert.equal(info.average,8.5)
+ for(const key of ['playing','dropped','unfinished','unrated'])assert.equal(info[key],1)
+ assert.equal(info.rows.length,3)
+ assert.equal(info.rows[0].label,'Ужасы')
+ assert.equal(info.rows[0].size,2)
+ assert.match(genreChart(info),/50%/)
+ const unknown=info.rows.find(row=>row.label==='Без жанра')
+ assert.equal(unknown.size,1)
+ assert.match(genreDetails(unknown,2,4),/&lt;test&gt;/)
+ assert.equal(boardStats(emptyBoard('points')).finished,0)
+ drawBoard=()=>{}
+ move('2050650','9')
+ assert.equal(boardStats(board).finished,4)
+ move('2050650','playing')
+ assert.equal(boardStats(board).unfinished,0)
+ move('2050650','6')
+ assert.equal(boardStats(board).finished,5)
+ assert.equal(boardStats(board).average,8)
+ `)
+})
+test('Буквенные ранги не усредняются, свёрнутый график сохраняет все игры и пропуски',()=>{
+ editorTest(`
+ const b=emptyBoard('ranks')
+ b.items=catalog.slice(0,20).map((g,i)=>({id:g.id,genre:genres[i%6],rank:'A'}))
+ b.items.push({id:'uabcdefghijk',name:'Тест',rank:'F'})
+ const info=boardStats(b),rows=chartRows(info.rows)
+ assert.equal(info.average,null)
+ assert.equal(info.rows.length,7)
+ assert.equal(rows.length,4)
+ assert.equal(rows.reduce((sum,r)=>sum+r.size,0),info.finished)
+ assert.equal(rows[2].label,'Остальные')
+ assert.equal(rows[3].label,'Без жанра')
+ assert.equal(percent(1,1000),'0,1%')
+ assert.doesNotMatch(genreChart(info),/NaN|Infinity/)
+ `)
+})
+test('Уточнения жанра и прохождения сохраняются, личная отметка не передаётся по ссылке',async()=>{
+ const c=client(),b=c.emptyBoard('ranks')
+ b.items=[{id:'620',rank:'A',unfinished:true,genre:'Ужасы'},
+   {id:'xABCDEFGHIJKL',rank:'B',name:'Игра Xbox',genre:'Стратегия',platforms:'x'},
+   {id:'uabcdefghijk',rank:null,name:'Моя игра',unfinished:true,genre:'<img>'}]
+ assert.ok(c.persist(b))
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b))]){
+   assert.equal(c.entry(copy.items[0]).genre,'Ужасы')
+   assert.equal(copy.items[0].unfinished,true)
+   assert.equal(c.entry(copy.items[1]).genre,'Стратегия')
+   assert.equal(copy.items[2].genre,undefined)
+   assert.equal(copy.items[2].unfinished,undefined)
+ }
+ const guest=await c.readLink((await c.boardLink(b)).split('#/')[1])
+ assert.equal(guest.items[0].unfinished,undefined)
+ assert.equal(c.entry(guest.items[0]).genre,'Ужасы')
+ assert.notEqual(c.byId.get('620').genre,'Ужасы')
+})
 test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
  editorTest(`
  board=emptyBoard('points')
@@ -400,12 +492,14 @@ test('Карточка показывает только включённые с
  dialogGame=byId.get('620')
  board.items=[{id:dialogGame.id,rank:'S'}]
  assert.doesNotMatch(rating(),/statusChoices/)
- const regular=rating().split('class="rate"')[1]
+ const regular=rating().split('class="rate"')[1].split('</div>')[0]
+ assert.match(rating(),/id="finished" checked/)
  toggleShelf(board,'playing',true)
  assert.ok(rating().includes(regular))
  assert.doesNotMatch(rating(),/Дропнул/)
  drawBoard=()=>{}
  move(dialogGame.id,'playing')
+ assert.doesNotMatch(rating(),/id="finished"/)
  assert.equal((rating().match(/aria-pressed="true"/g)||[]).length,1)
  assert.match(rating(),/data-rank="playing" aria-pressed="true"/)
  assert.match(card(board.items[0]),/Полка Прохожу/)

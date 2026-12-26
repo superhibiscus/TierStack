@@ -1,6 +1,7 @@
 'use strict';
 const allGames=[...catalog,...steamCatalog]
 const byId=new Map(allGames.map(g=>[g.id,g]))
+const genres=[...new Set(allGames.map(g=>g.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'))
 const remote=new Map()
 const escapeHTML=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const base64url=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
@@ -42,16 +43,23 @@ function storeMatch(g){
   return msProducts.get(g.id)||(g.year&&releases.get(releaseKey(g)))||undefined
 }
 const catalogId=i=>storeMatch(i)?.id||i.id
-function entry(i){
+function catalogEntry(i){
   const game=storeMatch(i)
   // Older lists still use the Microsoft ID for drag, rating, sharing and removal.
   if(game)return {...game,id:i.id,coverId:game.id,name:i.name||game.name,
     art:game.art||i.art,platforms:game.platforms+(i.platforms||'')}
   return byId.get(i.id)||remote.get(i.id)||i
 }
+function entry(i){
+  const game=catalogEntry(i)
+  return i.genre&&i.genre!==game.genre?{...game,genre:i.genre}:game
+}
+// Xbox also labels the Silent Hill f upgrade and both dual-game packs as games.
+const storeExtras=new Set(['x9NFP1HC2JXX2','x9MZQ9BGNL7VK','x9N5XVTVJNLHF'])
 function mergeStoreResults(local,found){
   const seen=new Set(local.map(g=>g.id)),titles=new Set(),extras=[]
   for(const item of found){
+    if(storeExtras.has(item.id))continue
     const game=storeMatch(item)||item
     if(game!==item&&!game.platforms.includes(item.platforms))game.platforms+=item.platforms
     const key=releaseKey(game)
@@ -88,18 +96,22 @@ function cleanBoard(input){
   requireValue(Array.isArray(statuses)&&statuses.length<=statusIds.length)
   const enabled=statusIds.filter(id=>statuses.includes(id))
   requireValue(enabled.length===statuses.length)
-  const levels=shelfIds(input),seen=new Set()
+  const levels=shelfIds(input),scale=ranks(input),seen=new Set()
   const items=input.items.map(i=>{
     requireValue(i && typeof i.id==='string' && !seen.has(i.id) && (i.rank===null||levels.includes(i.rank)))
     const {id,rank}=i
     seen.add(id)
     const game=byId.get(id)
-    if(game)return {id,rank,name:game.name,year:game.year||''}
+    const row={id,rank}
+    if(i.unfinished===true&&scale.includes(rank))row.unfinished=true
+    if(genres.includes(i.genre)&&i.genre!==game?.genre)row.genre=i.genre
+    if(game)return {...row,name:game.name,year:game.year||''}
     const ms=/^x[A-Z0-9]{12}$/.test(id)
     requireValue(ms||/^u[\w-]{11}$/.test(id)||/^\d{1,10}$/.test(id))
     requireValue(typeof i.name==='string' && i.name.trim() && i.name.length<=180)
     requireValue(i.year===undefined || typeof i.year==='string' && /^(?:\d{4})?$/.test(i.year))
-    const row={id,rank,name:i.name.trim(),year:i.year||''}
+    row.name=i.name.trim()
+    row.year=i.year||''
     if(ms){
       row.platforms=i.platforms==='x'?'x':'m'
       if(msImage(i.art))row.art=i.art
@@ -190,10 +202,13 @@ function parseBackup(text){
   return {...emptyBoard(data.mode),...cleanBoard(data)}
 }
 
-// The URL fragment is never sent to the static host. Exclude the unranked tray.
+// The URL fragment omits the private tray and completion flags.
 async function boardLink(b){
   const {title,mode,items,statuses}=cleanBoard(b)
-  const placed=items.filter(i=>i.rank!==null).map(i=>byId.has(i.id)?[i.id,i.rank]:i)
+  const placed=items.filter(i=>i.rank!==null).map(({unfinished,...i})=>{
+    if(!byId.has(i.id))return i
+    return i.genre?[i.id,i.rank,i.genre]:[i.id,i.rank]
+  })
   const data=[b.id,mode,title,placed]
   if(statuses)data.push(statuses)
   const text=JSON.stringify(data)
@@ -229,7 +244,7 @@ async function readLink(value){
   requireValue(Array.isArray(data) && (data.length===4||data.length===5))
   const [id,mode,title,rows,statuses]=data
   requireValue(boardId(id) && Array.isArray(rows) && rows.length<=maxGames)
-  const items=rows.map(row=>Array.isArray(row)?{id:row[0],rank:row[1]}:row)
+  const items=rows.map(row=>Array.isArray(row)?{id:row[0],rank:row[1],genre:row[2]}:row)
   const b=cleanBoard({mode,title,items,statuses})
   requireValue(b.items.every(i=>i.rank!==null))
   return {...b,id,readonly:true}

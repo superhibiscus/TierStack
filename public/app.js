@@ -22,6 +22,7 @@ const paths={
  moon:'M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z',close:'M6 6l12 12M6 18 18 6',
  search:'M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0Zm-2.2 5.3L21 21',
  check:'m4 12 5 5L20 6',down:'m6 9 6 6 6-6',
+ next:'m9 6 6 6-6 6',
  external:'M6 18 18 6M6 6h12v12',
  reset:'M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5Z',
@@ -207,7 +208,8 @@ function renderEditor(){
   </div>
   <div class="workspace ${readOnly?'readonly':''}">
     <section class="shelves" aria-label="Полки"></section>
-    ${readOnly?'':`<aside class="panel" aria-label="Каталог игр">
+    ${readOnly?'':`<aside aria-label="Каталог игр и статистика">
+     <div class="panel catalogPanel">
       <div class="lookup">
        <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${circle('help','help','Как это работает')}</div>
        <div class="search">${icon('search',21)}<input id="gameSearch" type="search" autocomplete="off" placeholder="Название игры" aria-controls="results" maxlength="100">
@@ -216,6 +218,11 @@ function renderEditor(){
        <div id="searchMessage" class="sr" role="status" aria-atomic="true"></div>
       </div>
       <section class="inbox"><div class="bar"><h2>Без оценки</h2><span id="unrated"></span></div><div class="tray drop" data-rank=""></div></section>
+     </div>
+     <section class="panel statsPanel" aria-labelledby="statsTitle">
+       <div class="bar"><h2 id="statsTitle">Статистика</h2>${btn('stats','Подробнее'+icon('next',16),'','statsOpen','aria-label="Подробнее о статистике" aria-haspopup="dialog"')}</div>
+       <div id="genreChart"></div>
+     </section>
     </aside>`}
   </div>`
  drawBoard()
@@ -237,7 +244,7 @@ function renderEditor(){
 function arrangeEditor(){
  if(!board||board.readonly)return
  const area=$('.workspace'),panel=$('aside')
- const visible=!phone.matches||panel.contains(document.activeElement)
+ const visible=!phone.matches||$('.lookup').contains(document.activeElement)
  if(phone.matches)area.prepend(panel)
  else area.append(panel)
  setResultsOpen(visible)
@@ -385,6 +392,7 @@ function drawBoard(){
    else if(!tray.children.length)tray.innerHTML=`<div class="empty">${icon('stack',27)}${current.length?'Все игры на полках':'Здесь появятся игры из поиска'}</div>`
    $('#unrated').textContent=n
    $('.inbox').classList.toggle('vacant',!n)
+   drawStats(board)
  }
  updateRows()
  showSync(board)
@@ -566,7 +574,7 @@ function add(ids,source){
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
- board.items.unshift(...fresh.map(({id,name,year,art,platforms})=>({id,rank:null,name,year:year||'',...(id.startsWith('x')?{art,platforms}:{} )})))
+ board.items.unshift(...fresh.map(({id,name,year,art,platforms,genre})=>({id,rank:null,name,year:year||'',...(id.startsWith('x')?{art,platforms,genre}:{} )})))
  persist(board);drawBoard()
  if(modal.open){
     $('#addedNote').textContent='Добавлено в «Без оценки» · '+count(fresh.length)
@@ -581,6 +589,7 @@ function move(id,rank,before){
  const old=board.items.find(i=>i.id===id)
  if(!old||id===before)return
  old.rank=rank
+ if(!ranks(board).includes(rank))delete old.unfinished
  const others=board.items.filter(i=>i.id!==id)
  const index=others.findIndex(i=>i.id===before)
  others.splice(index<0?others.length:index,0,old)
@@ -626,8 +635,11 @@ function rating(){
      `data-rank="${id}" aria-pressed="${active}" style="--tone:${meta?.color||tone(i,levels.length)}"`)
  }
  const extra=board.statuses?.length?`<div class="statusChoices" role="group" aria-label="Статус игры">${board.statuses.map(option).join('')}</div>`:''
+ const completion=levels.includes(item.rank)?`<label class="shelfSwitch completion">Игра пройдена
+   <input type="checkbox" role="switch" id="finished" ${item.unfinished?'':'checked'}>
+ </label>`:''
  return `<div class="bar"><h3 id="rateLabel">${extra?'Оценка или статус':'Твоя оценка'}</h3>${item.rank?btn('clearRank',extra?'Сбросить':'Снять оценку','reset','clearRating'):''}</div>
- <div class="rate" role="group" aria-labelledby="rateLabel">${levels.map(option).join('')}</div>${extra}${order}`
+ <div class="rate" role="group" aria-labelledby="rateLabel">${levels.map(option).join('')}</div>${extra}${completion}${order}`
 }
 function refreshRating(selector){
  const el=$('#rating')
@@ -638,8 +650,7 @@ function refreshRating(selector){
 function series(g){
  return g.series?allGames.filter(v=>v.series===g.series&&v.id!==catalogId(g)).sort((a,b)=>a.year-b.year):[]
 }
-function related(g){
- if(board.readonly)return ''
+function relatedGroups(g){
  const similar=allGames.filter(i=>g.genre&&i.genre===g.genre&&i.id!==catalogId(g)&&(!g.series||g.series!==i.series)).slice(0,7)
  const family=series(g)
  const section=(symbol,title,size,body)=>size?`<details>
@@ -647,7 +658,11 @@ function related(g){
  </details>`:''
  const matches=section('compass','Похожие игры',similar.length,`<div class="similar">${similar.map(result).join('')}</div>`)
  const sequels=section('stack','Игры серии',family.length,'<div id="seriesBody"></div>')
- return `<div class="related">${matches}${sequels}</div><div role="status" class="sr" id="addedNote"></div>
+ return matches+sequels
+}
+function related(g){
+ if(board.readonly)return ''
+ return `<div class="related">${relatedGroups(g)}</div><div role="status" class="sr" id="addedNote"></div>
  ${btn('remove','Убрать из тир-листа','trash','removeGame')}`
 }
 function refreshRelated(){
@@ -699,10 +714,18 @@ function gamePlatforms(g){
  const logos=names.split(' · ').map(name=>platformMarks.get(name)||esc(name)).join('')
  return `<span class="systems"><span class="sub sr">${esc(names)}</span><span aria-hidden="true">${logos}</span></span>`
 }
+function gameGenre(g){
+ if(board.readonly)return g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
+ return `<label class="genre genrePicker"><span>${esc(g.genre||'Указать жанр')}</span>${icon('down',14)}
+  <select id="gameGenre" aria-label="Жанр игры">
+    ${g.genre?'':'<option value="" disabled selected>Указать жанр</option>'}
+    ${genres.map(name=>`<option${name===g.genre?' selected':''}>${esc(name)}</option>`).join('')}
+  </select></label>`
+}
 function description(g,heading){
  const banner=bannerURL(g),date=g.date||g.year
  const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??54}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
- const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
+ const genre=gameGenre(g)
  const score=g.score?`<b class="${g.score>=75?'positive':'mixed'}">${g.score}</b> <span>Metascore<span class="sr"> · ПК (Steam)</span></span>`:'Metacritic'
  return `<header class="aboutGame">
   ${image}
@@ -820,6 +843,24 @@ function applyShelf(id,enabled){
  drawBoard()
 }
 modal.addEventListener('change',({target})=>{
+ if(modalState==='game'&&!board.readonly&&target.matches('#finished,#gameGenre')){
+   const item=board.items.find(i=>i.id===dialogGame.id)
+   if(!item)return
+   if(target.id==='finished'){
+     if(target.checked)delete item.unfinished
+     else item.unfinished=true
+   }else{
+     if(!genres.includes(target.value))return
+     item.genre=target.value
+     dialogGame=entry(item)
+     $('.genrePicker span').textContent=dialogGame.genre
+     $('.related').innerHTML=relatedGroups(dialogGame)
+     refreshRelated()
+   }
+   persist(board)
+   drawStats(board)
+   return
+ }
  if(modalState!=='manage'||!target.matches('.shelfSwitch input')||board.readonly)return
  const id=target.value
  if(!target.checked&&board.items.some(i=>i.rank===id)){
@@ -899,6 +940,7 @@ async function act(button){
    case 'create':if(selected)start();return
    case 'lists':return showLists()
    case 'aboutChart':return aboutChart()
+   case 'stats':return showStats(board)
    case 'open':return openList(id)
    case 'add':return add([id],button)
    case 'custom':return customGame()
