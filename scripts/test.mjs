@@ -28,59 +28,86 @@ test('Русский и английский поиск, отдельные ре
  for(const g of c.allGames)assert.equal(c.cleanBoard({mode:'points',title:'Игры',items:[{id:g.id,rank:'1'}]}).items[0].id,g.id)
  for(const x of c.catalog)assert.equal(file('public/covers/'+x.id+'.webp').subarray(8,12).toString(),'WEBP')
 })
-test('Популярность определяется одновременными игроками Steam, без неизвестных игр и дубликатов',()=>{
- const c=client(),t=1800000000
+function weeklyGame(rank,appid,tags=[19,1742],modes=[2],extra={}){
+ return {rank,appid,item:{id:appid,item_type:0,type:0,success:1,tagids:tags,categories:{supported_player_categoryids:modes},...extra}}
+}
+test('Сюжетные хиты учитывают кампании, исключают сетевые игры, DLC и повторы',()=>{
+ const c=client(),start_date=1797292800,now=(start_date+8*86400)*1000
  const ranks=[
-  {appid:570,concurrent_in_game:12,peak_in_game:33333},
-  {appid:730,concurrent_in_game:245,peak_in_game:444},
-  {appid:730,concurrent_in_game:100},
-  {appid:999999999,concurrent_in_game:40000},
-  {appid:440,concurrent_in_game:-1},
-  {appid:620,concurrent_in_game:'99'}
+  weeklyGame(1,730,[1663,1775],[1]),
+  weeklyGame(2,570,[1742],[1]),
+  weeklyGame(3,413150,[4182]), // one-player alone is not enough
+  weeklyGame(4,620,[1742,128]),
+  weeklyGame(5,440,[1742,1775]),
+  weeklyGame(6,620,[1742,1754]),
+  weeklyGame(7,620,[1742],[2,20]),
+  weeklyGame(8,620,[3843,1742],[2,1]),
+  weeklyGame(12,1091500),
+  weeklyGame(9,1086940,[122,6426,1742,3859],[1,2,9]),
+  weeklyGame(11,620,[1742],[2],{type:4}),
+  weeklyGame(13,620,[1742],[2],{release:{is_coming_soon:true}}),
+  weeklyGame(14,999999999),
+  weeklyGame(17,1174180,[19,1742,4182,3859],[2,1]),
+  weeklyGame(18,1091500),weeklyGame(17,620),weeklyGame(101,620),null
  ]
- const list=c.steamLeaders({last_update:t,ranks},t*1000)
- assert.equal(list.ranks.length,2)
- assert.equal(list.ranks[0].appid,730)
- assert.equal(list.ranks[0].concurrent_in_game,245)
- assert.equal(list.ranks[1].appid,570)
- assert.equal(c.steamLeaders({last_update:t+600,ranks},t*1000),null)
- assert.equal(c.steamLeaders({ranks}),null)
- assert.equal(c.steamLeaders({last_update:t,ranks:[]}),null)
- const many=c.catalog.filter(g=>g.platforms.includes('s')&&/^\d+$/.test(g.id)).map((g,i)=>({appid:Number(g.id),concurrent_in_game:i+1})).slice(0,60)
- assert.equal(c.steamLeaders({last_update:t,ranks:many},t*1000).ranks.length,10)
- assert.equal(c.steamLeaders(c.steamSnapshot,c.steamSnapshot.last_update*1000).ranks.length,10)
+ const list=c.steamLeaders({start_date,ranks},now)
+ assert.deepEqual(Array.from(list.ranks,r=>[r.rank,r.appid]),[[9,1086940],[12,1091500],[17,1174180]])
+ assert.ok(c.localSearch('Counter-Strike 2').some(g=>g.id==='730'))
+ assert.equal(c.steamLeaders({start_date,ranks:ranks.slice(0,8)},now),null)
+ assert.equal(c.steamLeaders({start_date:start_date+7*86400,ranks},now),null)
+ assert.equal(c.steamLeaders({ranks},now),null)
+ assert.equal(c.steamLeaders({start_date,ranks:[]},now),null)
+ assert.equal(c.steamLeaders({last_update:start_date,ranks:[{appid:730,concurrent_in_game:999999}]},now),null)
+ const many=c.catalog.filter(g=>g.platforms.includes('s')&&/^\d+$/.test(g.id)).slice(0,25).map((g,i)=>weeklyGame(i+1,Number(g.id)))
+ assert.equal(c.steamLeaders({start_date,ranks:many},now).ranks.length,10)
+ assert.equal(c.steamSnapshot.ranks.length,10)
+ assert.ok(c.steamSnapshot.ranks.every(row=>c.byId.get(String(row.appid))?.local))
 })
-test('Steam обновляется раз в 15 минут, объединяет запросы и переживает недоступность источника',async()=>{
- let time=1800000000000,hits=0,broken=false
+test('Недельная подборка обновляется, сохраняет последний успешный ответ и отклоняет старую неделю',async()=>{
+ const week=604800
+ let start=1797292800, time=(start+9*86400)*1000, requests=[],broken=false
  const sessionStorage=memoryStorage()
  const c=client(true,{sessionStorage,Date:{now:()=>time},fetch:async(url,params)=>{
-  hits++
-  assert.equal(url,'charts/steam')
-  assert.equal(params.credentials,'omit')
+  requests.push({url,params})
   if(broken)throw Error('offline')
-  return {ok:true,json:async()=>({response:{last_update:time/1000,ranks:[{appid:570,concurrent_in_game:hits+10}]}})}
+  return {ok:true,json:async()=>({response:{start_date:start,ranks:[weeklyGame(7,1091500)]}})}
  }})
  const feed=c.steamFeed()
- assert.equal(c.chartPeriod,900000)
+ assert.equal(c.chartPeriod,6*3600000)
  await Promise.all([feed.refresh(),feed.refresh()])
- assert.equal(hits,1)
- assert.equal(feed.chart.ranks[0].concurrent_in_game,11)
- time+=899999
+ assert.equal(requests.length,1)
+ const {url,params}=requests[0]
+ assert.equal(params.credentials,'omit')
+ const endpoint=new URL(url,'https://app.test/')
+ assert.equal(endpoint.pathname,'/charts/story-week')
+ const query=JSON.parse(endpoint.searchParams.get('input_json'))
+ assert.equal(query.country_code,undefined)
+ assert.equal(query.page_count,100)
+ assert.equal(query.data_request.include_tag_count,20)
+ assert.equal(feed.chart.ranks[0].appid,1091500)
+ time+=c.chartPeriod-1
  const reloaded=c.steamFeed()
  await reloaded.refresh()
  assert.equal(reloaded.delay,1)
- assert.equal(hits,1)
+ assert.equal(requests.length,1)
  time++
  broken=true
  await reloaded.refresh()
  assert.equal(reloaded.failed,true)
- assert.equal(reloaded.chart.last_update,1800000000)
- assert.equal(hits,2)
- time+=c.chartPeriod
+ assert.equal(reloaded.chart.start_date,start)
+ assert.equal(reloaded.delay,15*60000)
+ assert.equal(requests.length,2)
+ time+=week*1000
+ start+=week
  broken=false
  await reloaded.refresh()
  assert.equal(reloaded.failed,false)
- assert.equal(reloaded.chart.ranks[0].concurrent_in_game,13)
+ assert.equal(reloaded.chart.start_date,start)
+ time+=c.chartPeriod
+ start-=week
+ await reloaded.refresh()
+ assert.equal(reloaded.failed,true)
+ assert.equal(reloaded.chart.start_date,start+week)
 })
 test('007 First Light объединяет магазины и узнаёт старые карточки Xbox',async()=>{
  const c=client(),game=c.byId.get('3768760')
@@ -427,8 +454,8 @@ test('Финальная полка определяется местом отп
 test('Render публикует только статические файлы без окружения',()=>{
  const yaml=file('render.yaml','utf8')
  assert.match(yaml,/runtime: static/)
- assert.ok(yaml.includes('source: /charts/steam'))
- assert.ok(yaml.includes('destination: https://api.steampowered.com/ISteamChartsService/GetGamesByConcurrentPlayers/v1/'))
+ assert.ok(yaml.includes('source: /charts/story-week'))
+ assert.ok(yaml.includes('destination: https://api.steampowered.com/IStoreTopSellersService/GetWeeklyTopSellers/v1/'))
  assert.doesNotMatch(source,/catalog\.slice\(0,4\)/)
  assert.match(yaml,/staticPublishPath: \.\/public/)
  assert.doesNotMatch(yaml,/databases:|envVars:|startCommand:|DATABASE_URL/)

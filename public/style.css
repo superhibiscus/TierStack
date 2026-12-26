@@ -477,7 +477,8 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .changing,.changing .space,.changing .top,.changing .controller,.changing button,.changing .shelf,.changing .panel{transition:color .22s,background-color .22s,filter .23s,opacity .22s,border-color .22s}
 @media (prefers-reduced-motion:reduce){.changing{transition:none!important}}
 .hint{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.chartTitle{padding-block:0;gap:4px}
+.chartTitle{padding-block:0;gap:4px;font-weight:550;color:var(--fg)}
+.chartArchive{font-size:.78rem;color:var(--muted);margin:-4px 0 8px}
 #steamStamp{font-size:.8rem;gap:6px;min-height:44px;color:var(--grey);padding-inline:7px;margin-right:-7px;font-variant-numeric:tabular-nums}
 #steamStamp:is(:hover,:focus-visible){color:var(--fg)}
 .chartRows .result small{font-variant-numeric:tabular-nums;margin-top:3px}

@@ -7,8 +7,8 @@ services:
     autoDeployTrigger: commit
     routes:
       - type: rewrite
-        source: /charts/steam
-        destination: https://api.steampowered.com/ISteamChartsService/GetGamesByConcurrentPlayers/v1/
+        source: /charts/story-week
+        destination: https://api.steampowered.com/IStoreTopSellersService/GetWeeklyTopSellers/v1/
     headers:
       - path: /*
         name: X-Content-Type-Options

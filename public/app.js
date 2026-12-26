@@ -389,27 +389,35 @@ function scheduleChart(){
  },steam.delay)
 }
 document.addEventListener('visibilitychange',scheduleChart)
+function chartWeek(start){
+ const from=new Date(start*1000),to=new Date((start+weekSeconds)*1000)
+ const range=options=>{
+   const format=new Intl.DateTimeFormat('ru',{timeZone:'UTC',day:'numeric',...options})
+   return format.formatRange?format.formatRange(from,to):format.format(from)+' – '+format.format(to)
+ }
+ return {
+   short:range({month:'short'}),full:range({month:'long',year:'numeric'}),
+   url:'https://store.steampowered.com/charts/topsellers/global/'+from.toISOString().slice(0,10)
+ }
+}
 function showPopular(){
  const box=$('#results'),data=steam.chart
- const at=new Date(data.last_update*1000)
- const archived=data===steamSnapshot||!onlineCharts||steam.failed||Date.now()-at.getTime()>3600000
- const stamp=at.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})
- const when=archived?at.toLocaleDateString('ru',{day:'numeric',month:'short'})+' '+stamp:stamp
- const full=at.toLocaleString('ru',{dateStyle:'long',timeStyle:'short'})
- shownChart={full,archived}
- const title=archived?'Снимок Steam':'Популярные в Steam'
- const rows=data.ranks.map(({appid,concurrent_in_game})=>{
+ const week=chartWeek(data.start_date)
+ const archived=!onlineCharts||steam.failed||Date.now()>(data.start_date+2*weekSeconds+86400)*1000
+ shownChart={...week,archived}
+ const title='Сюжетные хиты'
+ const rows=data.ranks.map(({appid,rank})=>{
    const g=byId.get(String(appid))
-   return resultRow(g,concurrent_in_game.toLocaleString('ru')+' в игре')
+   return resultRow(g,[g.genre,'№ '+rank+' в Steam'].filter(Boolean).join(' · '))
  }).join('')
  const focus=box.contains(document.activeElement)?document.activeElement:null
  const scroll=box.querySelector('.chartRows')?.scrollTop||0
  box.innerHTML=`<div class="hint chartTitle">${title}
-   <button id="steamStamp" data-action="aboutChart" aria-label="Как считается рейтинг Steam. Данные на ${full}" title="Как считается рейтинг · ${full}">${when}${icon('info',15)}</button>
- </div><div class="matches chartRows">${rows}</div>`
+   <button id="steamStamp" data-action="aboutChart" aria-label="Как отобраны игры за ${week.full}" title="Как отобраны игры · ${week.full}">${week.short}${icon('info',15)}</button>
+ </div>${archived?'<div class="chartArchive">Сохранённая подборка</div>':''}<div class="matches chartRows">${rows}</div>`
  box.querySelector('.chartRows').scrollTop=scroll
  box.setAttribute('aria-busy','false')
- $('#searchMessage').textContent=title+' · '+full
+ $('#searchMessage').textContent=title+' · '+week.full
  updateRows()
  if(focus){
    const next=focus.dataset.id?box.querySelector(`[data-id="${focus.dataset.id}"]`):null
@@ -418,12 +426,13 @@ function showPopular(){
  scheduleChart()
 }
 function aboutChart(){
- const {full,archived}=shownChart
- const note=!onlineCharts?'В этой версии доступен сохранённый снимок.':steam.failed?'Не удалось получить свежие данные. Показан сохранённый снимок.':archived?'Показан сохранённый снимок.':''
- popup('aboutChart','Популярные в Steam',`<p class="sub">Число под названием показывает, сколько человек одновременно играло в эту игру в Steam на момент замера.</p>
- <p class="sub">Из мирового топ-100 Steam выбираем до 10 игр из каталога TierStack и сортируем по убыванию числа игроков.</p>
- <p class="chartNote">Замер Steam · ${full}<br>${note}${onlineCharts?' Проверяем данные раз в 15 минут, пока рейтинг открыт.':''}</p>
- <a class="button glass full" href="https://store.steampowered.com/charts/mostplayed" target="_blank" rel="noopener noreferrer">Открыть чарт Steam ${icon('share',17)}</a>`)
+ const {full,url,archived}=shownChart
+ const note=archived?'Показана сохранённая подборка.':'Steam публикует новый чарт по вторникам.'
+ popup('aboutChart','Сюжетные хиты',`<p class="sub">Выбираем до 10 игр из каталога TierStack с одиночным режимом и меткой Steam «Глубокий сюжет».</p>
+ <p class="sub">По меткам отсеиваем MMO, PvP и игры с упором на сетевые матчи. Кооператив может быть дополнительным режимом.</p>
+ <p class="sub">Число рядом с жанром — место в мировом чарте Steam по выручке за неделю. Текущий онлайн и оценки игроков не учитываются.</p>
+ <p class="chartNote">${full}<br>${note}</p>
+ <a class="button glass full" href="${url}" target="_blank" rel="noopener noreferrer">Открыть чарт Steam ${icon('share',17)}</a>`)
 }
 function search(){
  clearTimeout(chartTimer);clearTimeout(searchTimer)
