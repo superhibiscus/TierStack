@@ -5,14 +5,14 @@ import {runInNewContext} from 'node:vm'
 function memoryStorage(){
  return {getItem(k){return this[k]??null},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
 }
-function client(compress=true){
+function client(compress=true,globals={}){
  const localStorage=memoryStorage()
- const code=['catalog','steam','api'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','popular'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
- `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{})})
+ globalThis.returnValue={steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
+ `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,setTimeout,clearTimeout,...globals})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
  const c=client()
@@ -27,6 +27,60 @@ test('Русский и английский поиск, отдельные ре
  assert.ok(c.localSearch('Warframe').some(g=>g.id==='230410'))
  for(const g of c.allGames)assert.equal(c.cleanBoard({mode:'points',title:'Игры',items:[{id:g.id,rank:'1'}]}).items[0].id,g.id)
  for(const x of c.catalog)assert.equal(file('public/covers/'+x.id+'.webp').subarray(8,12).toString(),'WEBP')
+})
+test('Популярность определяется одновременными игроками Steam, без неизвестных игр и дубликатов',()=>{
+ const c=client(),t=1800000000
+ const ranks=[
+  {appid:570,concurrent_in_game:12,peak_in_game:33333},
+  {appid:730,concurrent_in_game:245,peak_in_game:444},
+  {appid:730,concurrent_in_game:100},
+  {appid:999999999,concurrent_in_game:40000},
+  {appid:440,concurrent_in_game:-1},
+  {appid:620,concurrent_in_game:'99'}
+ ]
+ const list=c.steamLeaders({last_update:t,ranks},t*1000)
+ assert.equal(list.ranks.length,2)
+ assert.equal(list.ranks[0].appid,730)
+ assert.equal(list.ranks[0].concurrent_in_game,245)
+ assert.equal(list.ranks[1].appid,570)
+ assert.equal(c.steamLeaders({last_update:t+600,ranks},t*1000),null)
+ assert.equal(c.steamLeaders({ranks}),null)
+ assert.equal(c.steamLeaders({last_update:t,ranks:[]}),null)
+ const many=c.catalog.filter(g=>g.platforms.includes('s')&&/^\d+$/.test(g.id)).map((g,i)=>({appid:Number(g.id),concurrent_in_game:i+1})).slice(0,60)
+ assert.equal(c.steamLeaders({last_update:t,ranks:many},t*1000).ranks.length,10)
+ assert.equal(c.steamLeaders(c.steamSnapshot,c.steamSnapshot.last_update*1000).ranks.length,10)
+})
+test('Steam обновляется раз в 15 минут, объединяет запросы и переживает недоступность источника',async()=>{
+ let time=1800000000000,hits=0,broken=false
+ const sessionStorage=memoryStorage()
+ const c=client(true,{sessionStorage,Date:{now:()=>time},fetch:async(url,params)=>{
+  hits++
+  assert.equal(url,'charts/steam')
+  assert.equal(params.credentials,'omit')
+  if(broken)throw Error('offline')
+  return {ok:true,json:async()=>({response:{last_update:time/1000,ranks:[{appid:570,concurrent_in_game:hits+10}]}})}
+ }})
+ const feed=c.steamFeed()
+ assert.equal(c.chartPeriod,900000)
+ await Promise.all([feed.refresh(),feed.refresh()])
+ assert.equal(hits,1)
+ assert.equal(feed.chart.ranks[0].concurrent_in_game,11)
+ time+=899999
+ const reloaded=c.steamFeed()
+ await reloaded.refresh()
+ assert.equal(reloaded.delay,1)
+ assert.equal(hits,1)
+ time++
+ broken=true
+ await reloaded.refresh()
+ assert.equal(reloaded.failed,true)
+ assert.equal(reloaded.chart.last_update,1800000000)
+ assert.equal(hits,2)
+ time+=c.chartPeriod
+ broken=false
+ await reloaded.refresh()
+ assert.equal(reloaded.failed,false)
+ assert.equal(reloaded.chart.ranks[0].concurrent_in_game,13)
 })
 test('007 First Light объединяет магазины и узнаёт старые карточки Xbox',async()=>{
  const c=client(),game=c.byId.get('3768760')
@@ -199,7 +253,7 @@ function editorTest(body){
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
- const code=['catalog','steam','api','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','popular','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\n'+body,globals)
 }
 test('Загрузка модулей, разные оценки и перетаскивание в редакторе',()=>{
@@ -373,6 +427,9 @@ test('Финальная полка определяется местом отп
 test('Render публикует только статические файлы без окружения',()=>{
  const yaml=file('render.yaml','utf8')
  assert.match(yaml,/runtime: static/)
+ assert.ok(yaml.includes('source: /charts/steam'))
+ assert.ok(yaml.includes('destination: https://api.steampowered.com/ISteamChartsService/GetGamesByConcurrentPlayers/v1/'))
+ assert.doesNotMatch(source,/catalog\.slice\(0,4\)/)
  assert.match(yaml,/staticPublishPath: \.\/public/)
  assert.doesNotMatch(yaml,/databases:|envVars:|startCommand:|DATABASE_URL/)
  const html=file('public/index.html','utf8')

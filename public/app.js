@@ -5,6 +5,9 @@ let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,toastTime
 let modalOpener,queryRequest,remainingResults=[]
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
+const onlineCharts=!offlineFile&&location.protocol==='https:'
+const steam=steamFeed()
+let chartTimer,shownChart
 const paths={
  folder:'M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 2h18',
  plus:'M12 5v14M5 12h14',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1-1.5 2.4m0 3v.1',
@@ -128,7 +131,7 @@ function fallback(text='Список недоступен'){
 async function route(){
  const token=++routeToken
  closeModal()
- clearTimeout(searchTimer);queryRequest?.abort();searchToken++
+ clearTimeout(chartTimer);clearTimeout(searchTimer);queryRequest?.abort();searchToken++
  const old=board
  const id=location.hash.slice(2)
  board=null
@@ -209,6 +212,7 @@ function setResultsOpen(open){
  $('#results').hidden=!open
  $('#collapse').hidden=!(phone.matches&&open)
  $('.lookup').classList.toggle('expanded',open)
+ scheduleChart()
 }
 function openSearch(){
  if(!$('#results').hidden)return
@@ -355,9 +359,10 @@ function updateRows(){
 function gameMeta(g){
  return [g.year,platforms(g)].filter(Boolean).join(' · ')
 }
-function result(g){
- return `<button class="result" data-action="add" ${attr(g.id)}>${art(g)}<span class="meta"><b>${esc(g.name)}</b><small>${esc(gameMeta(g))}</small></span><i class="marker"></i></button>`
+function resultRow(g,meta){
+ return `<button class="result" data-action="add" ${attr(g.id)}>${art(g)}<span class="meta"><b>${esc(g.name)}</b><small>${esc(meta)}</small></span><i class="marker"></i></button>`
 }
+function result(g){return resultRow(g,gameMeta(g))}
 function moreResults(){
  const trigger=$('[data-action=moreResults]')
  if(!trigger)return
@@ -370,18 +375,72 @@ function moreResults(){
  firstNew?.focus({preventScroll:true})
  firstNew?.scrollIntoView({block:'nearest'})
 }
+function chartVisible(){
+ return !document.hidden&&$('#steamStamp')&&!$('#results').hidden&&!$('#gameSearch').value.trim()
+}
+function scheduleChart(){
+ clearTimeout(chartTimer)
+ if(!onlineCharts||!chartVisible())return
+ chartTimer=setTimeout(async()=>{
+   if(!chartVisible())return
+   await steam.refresh()
+   if(!chartVisible())return
+   showPopular()
+ },steam.delay)
+}
+document.addEventListener('visibilitychange',scheduleChart)
+function showPopular(){
+ const box=$('#results'),data=steam.chart
+ const at=new Date(data.last_update*1000)
+ const archived=data===steamSnapshot||!onlineCharts||steam.failed||Date.now()-at.getTime()>3600000
+ const stamp=at.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})
+ const when=archived?at.toLocaleDateString('ru',{day:'numeric',month:'short'})+' '+stamp:stamp
+ const full=at.toLocaleString('ru',{dateStyle:'long',timeStyle:'short'})
+ shownChart={full,archived}
+ const title=archived?'Снимок Steam':'Популярные в Steam'
+ const rows=data.ranks.map(({appid,concurrent_in_game})=>{
+   const g=byId.get(String(appid))
+   return resultRow(g,concurrent_in_game.toLocaleString('ru')+' в игре')
+ }).join('')
+ const focus=box.contains(document.activeElement)?document.activeElement:null
+ const scroll=box.querySelector('.chartRows')?.scrollTop||0
+ box.innerHTML=`<div class="hint chartTitle">${title}
+   <button id="steamStamp" data-action="aboutChart" aria-label="Как считается рейтинг Steam. Данные на ${full}" title="Как считается рейтинг · ${full}">${when}${icon('info',15)}</button>
+ </div><div class="matches chartRows">${rows}</div>`
+ box.querySelector('.chartRows').scrollTop=scroll
+ box.setAttribute('aria-busy','false')
+ $('#searchMessage').textContent=title+' · '+full
+ updateRows()
+ if(focus){
+   const next=focus.dataset.id?box.querySelector(`[data-id="${focus.dataset.id}"]`):null
+   ;(next||$('#steamStamp')).focus({preventScroll:true})
+ }
+ scheduleChart()
+}
+function aboutChart(){
+ const {full,archived}=shownChart
+ const note=!onlineCharts?'В этой версии доступен сохранённый снимок.':steam.failed?'Не удалось получить свежие данные. Показан сохранённый снимок.':archived?'Показан сохранённый снимок.':''
+ popup('aboutChart','Популярные в Steam',`<p class="sub">Число под названием показывает, сколько человек одновременно играло в эту игру в Steam на момент замера.</p>
+ <p class="sub">Из мирового топ-100 Steam выбираем до 10 игр из каталога TierStack и сортируем по убыванию числа игроков.</p>
+ <p class="chartNote">Замер Steam · ${full}<br>${note}${onlineCharts?' Проверяем данные раз в 15 минут, пока рейтинг открыт.':''}</p>
+ <a class="button glass full" href="https://store.steampowered.com/charts/mostplayed" target="_blank" rel="noopener noreferrer">Открыть чарт Steam ${icon('share',17)}</a>`)
+}
 function search(){
- clearTimeout(searchTimer)
+ clearTimeout(chartTimer);clearTimeout(searchTimer)
  queryRequest?.abort()
  const token=++searchToken,q=$('#gameSearch').value.trim(),box=$('#results')
- const local=q?localSearch(q):catalog.slice(0,4)
+ if(!q){
+   remainingResults=[]
+   return showPopular()
+ }
+ const local=localSearch(q)
  remainingResults=local.slice(16)
  const more=remainingResults.length?btn('moreResults','Показать ещё · '+remainingResults.length,'','text full'):''
  const live=q.length>1&&!offlineFile
  const nothing='В каталоге нет совпадений.'
- const hint=q?'Результаты':'Популярные игры'
+ const hint='Результаты'
  const status=$('#searchMessage')
- const manual=q?btn('custom','Добавить вручную','plus','inline'):''
+ const manual=btn('custom','Добавить вручную','plus','inline')
  box.innerHTML=`<div class="hint">${hint}${manual}</div><div class="matches">${local.slice(0,16).map(result).join('')}${more}<div class="remoteState">${live?'Поиск в Microsoft Store…':!local.length?nothing:''}</div></div>`
  box.setAttribute('aria-busy',String(live))
  status.textContent=local.length?hint+' · '+count(local.length):live?'Идёт поиск':nothing
@@ -718,6 +777,7 @@ async function act(button){
      return
    case 'create':if(selected)start();return
    case 'lists':return showLists()
+   case 'aboutChart':return aboutChart()
    case 'open':return openList(id)
    case 'add':return add([id],button)
    case 'custom':return customGame()

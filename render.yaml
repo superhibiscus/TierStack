@@ -5,6 +5,10 @@ services:
     buildCommand: test -s public/index.html
     staticPublishPath: ./public
     autoDeployTrigger: commit
+    routes:
+      - type: rewrite
+        source: /charts/steam
+        destination: https://api.steampowered.com/ISteamChartsService/GetGamesByConcurrentPlayers/v1/
     headers:
       - path: /*
         name: X-Content-Type-Options
