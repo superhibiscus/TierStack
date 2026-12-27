@@ -737,7 +737,7 @@ test('Продолжить работает без каталога и проп�
  assert.equal(latest().id,a.id)
 })
 test('Порядок меняется только внутри текущего ряда',()=>{
- const reorder=runInNewContext(component('function reorderIndex','function reorder(delta)')+';reorderIndex')
+ const reorder=runInNewContext(component('function shelfPosition','function reorder(delta)')+';reorderIndex')
  for(const rank of ['A','10',null]){
   const list=[{id:'a',rank},{id:'b',rank:'F'},{id:'c',rank}]
   assert.equal(reorder(list,'a',-1),false)
@@ -748,6 +748,64 @@ test('Порядок меняется только внутри текущего
   assert.equal(reorder(list,'a',-1),true)
   assert.equal(reorder(list,'unknown',1),false)
  }
+})
+test('Листание учитывает границы полки и сохраняет порядок, в том числе по ссылке друга',()=>{
+ editorTest(`
+ modalState='game'
+ const seen=[]
+ details=(game,direction)=>{dialogGame=game;seen.push([game.id,direction])}
+ const [a,b,c,other]=catalog
+ for(const rank of ['S','10','playing','dropped',null]){
+   board=emptyBoard(rank==='S'?'ranks':'points')
+   board.statuses=['playing','dropped']
+   board.readonly=rank!==null
+   board.items=[{id:a.id,rank},{id:other.id,rank:rank==='S'?'B':'1'},{id:b.id,rank},{id:c.id,rank}]
+   const before=JSON.stringify(board.items)
+   dialogGame=a
+   seen.length=0
+   for(const step of [-1,1,1,1,-1])browseGame(step)
+   assert.deepEqual(seen,[[b.id,1],[c.id,1],[b.id,-1]])
+   assert.equal(JSON.stringify(board.items),before)
+   dialogGame=other
+   browseGame(-1);browseGame(1)
+   assert.equal(seen.length,3)
+ }
+ `)
+})
+test('Стрелки и счётчик следуют за текущей игрой при перестановке и смене оценки',()=>{
+ editorTest(`
+ const prev={},next={},counter={},name={}
+ const nav={querySelector:s=>({
+   '[data-action=prevGame]':prev,'[data-action=nextGame]':next,
+   '.gamePosition span':counter,'.gamePosition .sr':name
+ })[s]}
+ modal.querySelector=()=>nav
+ dialogGame=catalog[0]
+ const items=catalog.slice(0,3).map(g=>({id:g.id,rank:'8'}))
+ const state=()=>{
+   updateGameNav(shelfPosition(items,dialogGame.id))
+   return [nav.hidden,prev.hidden,next.hidden,counter.textContent]
+ }
+ assert.deepEqual(state(),[false,true,false,'1 из 3'])
+ assert.ok(name.textContent.includes(dialogGame.name))
+ reorderIndex(items,dialogGame.id,1)
+ assert.deepEqual(state(),[false,false,false,'2 из 3'])
+ reorderIndex(items,dialogGame.id,1)
+ assert.deepEqual(state(),[false,false,true,'3 из 3'])
+ items[2].rank='9'
+ assert.deepEqual(state(),[true,true,true,'1 из 1'])
+ items[0].rank='9'
+ assert.deepEqual(state(),[false,false,true,'2 из 2'])
+ `)
+})
+test('Свайп листает в обе стороны и игнорирует короткие и вертикальные движения',()=>{
+ editorTest(`
+ assert.equal(swipeStep(-90,10),1)
+ assert.equal(swipeStep(65,-19),-1)
+ assert.equal(swipeStep(20,0),0)
+ assert.equal(swipeStep(-62,58),0)
+ assert.equal(swipeStep(48,-170),0)
+ `)
 })
 test('При перестановке внутри полки перемещается только выбранная карточка',()=>{
  editorTest(`

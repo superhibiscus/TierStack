@@ -47,7 +47,7 @@ const paths={
  moon:'M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z',close:'M6 6l12 12M6 18 18 6',
  search:'M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0Zm-2.2 5.3L21 21',
  check:'m4 12 5 5L20 6',down:'m6 9 6 6 6-6',
- next:'m9 6 6 6-6 6',
+ prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
  external:'M6 18 18 6M6 6h12v12',
  reset:'M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6',
  undo:'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
@@ -129,15 +129,17 @@ function reveal(target){
  target.focus({preventScroll:true})
  target.scrollIntoView({block:target.matches('.shelves')?'start':'center',behavior:reduced.matches?'instant':'smooth'})
 }
+const modalHeading=title=>`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
 function popup(kind,title,html){
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
  modal.className=({game:'gameDialog',stats:'statsDialog',captions:'captionsDialog'})[kind]||''
- const heading=`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
+ const heading=modalHeading(title)
  const content=typeof html==='function'?html(heading):heading+html
  const close=circle('close','close','Закрыть','id="dismiss"')
  const controls=kind==='game'?`<div class="gameBar"><span aria-hidden="true">${esc(title)}</span>${close}</div>`:close
- modal.innerHTML=`<div class="dialogBody">${controls}${content}</div>`
+ const navigation=kind==='game'?gameNavigation():''
+ modal.innerHTML=`${navigation}<div class="dialogBody">${controls}${content}</div>`
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
  $('#modalTitle').focus({preventScroll:true})
@@ -331,7 +333,8 @@ function renderEditor(){
      if(current&&modalState==='game'){
        dialogGame=entry(current)
        const header=$('.aboutGame')
-       const title=`<h2 tabindex="-1" id="modalTitle">${esc(dialogGame.name)}</h2>`
+       const title=modalHeading(dialogGame.name)
+       $('.gameBar span').textContent=dialogGame.name
        const focused=document.activeElement===header.querySelector('h2')
        modal.querySelector('.desc')?.remove()
        header.outerHTML=description(dialogGame,title)
@@ -737,6 +740,7 @@ function add(ids,source){
  persist(board);drawBoard()
  if(modal.open){
     $('#addedNote').textContent='Добавлено в «Без оценки» · '+count(fresh.length)
+    if(dialogGame&&board.items.find(i=>i.id===dialogGame.id)?.rank===null)refreshRating()
     refreshRelated()
  }else if(rect){
    $('.tray').scrollTop=0
@@ -792,11 +796,16 @@ function move(id,rank,before){
  }
  drawBoard(id)
 }
-function reorderIndex(items,id,delta){
+// One logical shelf can wrap over several rows. Use its saved order, including the tray.
+function shelfPosition(items,id){
  const item=items.find(i=>i.id===id)
- if(!item)return false
- const row=items.filter(i=>i.rank===item.rank)
- const neighbour=row[row.indexOf(item)+delta]
+ if(!item)return {peers:[],position:-1}
+ const peers=items.filter(i=>i.rank===item.rank)
+ return {item,peers,position:peers.indexOf(item)}
+}
+function reorderIndex(items,id,delta){
+ const {item,peers,position}=shelfPosition(items,id)
+ const neighbour=peers[position+delta]
  if(!neighbour)return false
  const a=items.indexOf(item),b=items.indexOf(neighbour)
  ;[items[a],items[b]]=[items[b],items[a]]
@@ -805,14 +814,30 @@ function reorderIndex(items,id,delta){
 function reorder(delta){
  if(!dialogGame||board.readonly||!reorderIndex(board.items,dialogGame.id,delta))return
  persist(board);drawBoard()
- const rank=board.items.find(i=>i.id===dialogGame.id).rank
- const peers=board.items.filter(i=>i.rank===rank)
- const pos=peers.findIndex(i=>i.id===dialogGame.id)+1
  refreshRating(delta<0?'[data-action=earlier]':'[data-action=later]')
- $('#addedNote').textContent=`Позиция ${pos} из ${peers.length}`
 }
-function rating(){
- const item=board.items.find(i=>i.id===dialogGame.id)
+function gameNavigation(){
+ return `<div class="gameNav" role="group" aria-label="Просмотр игр на полке" hidden>
+  ${btn('prevGame','','prev','gameArrow','aria-label="Предыдущая игра" aria-keyshortcuts="ArrowLeft"')}
+  <div class="gamePosition" role="status" aria-atomic="true">${icon('stack',15)}<span></span><span class="sr"></span></div>
+  ${btn('nextGame','','next','gameArrow','aria-label="Следующая игра" aria-keyshortcuts="ArrowRight"')}
+ </div>`
+}
+function updateGameNav({peers,position}){
+ const nav=modal.querySelector('.gameNav')
+ nav.hidden=peers.length<2
+ nav.querySelector('[data-action=prevGame]').hidden=position<=0
+ nav.querySelector('[data-action=nextGame]').hidden=position>=peers.length-1
+ nav.querySelector('.gamePosition span').textContent=`${position+1} из ${peers.length}`
+ nav.querySelector('.gamePosition .sr').textContent=' · '+dialogGame.name
+}
+function browseGame(delta){
+ if(modalState!=='game'||!dialogGame)return
+ const {peers,position}=shelfPosition(board.items,dialogGame.id)
+ const next=peers[position+delta]
+ if(next)details(entry(next),delta)
+}
+function rating({item,peers,position}=shelfPosition(board.items,dialogGame.id)){
  if(!item)return ''
  const levels=ranks(board)
  const status=statusMeta[item.rank]
@@ -820,9 +845,8 @@ function rating(){
    if(status)return `<div class="sharedRating">Статус у автора <b class="sharedStatus" style="--tone:${status.color}">${icon(item.rank)}${status.label}</b></div>`
    return `<div class="sharedRating">Оценка автора <b style="--tone:${tone(levels.indexOf(item.rank),levels.length)}">${esc(item.rank)}</b></div>`
  }
- const peers=board.items.filter(i=>i.rank===item.rank),position=peers.indexOf(item)
  const order=peers.length>1?`<div class="reorder" role="group" aria-label="Порядок игр">
-   <span>Позиция ${position+1} из ${peers.length}</span>
+   <span>Порядок на полке</span>
    ${btn('earlier','Раньше','','glass',position?'':'disabled')}
    ${btn('later','Позже','','glass',position<peers.length-1?'':'disabled')}</div>`:''
  const option=(id,i)=>{
@@ -840,8 +864,11 @@ function rating(){
  <div class="rate" role="group" aria-labelledby="rateLabel">${levels.map(option).join('')}</div>${extra}${completion}${order}`
 }
 function refreshRating(selector){
+ const shelf=shelfPosition(board.items,dialogGame.id)
  const el=$('#rating')
- el.innerHTML=rating()
+ el.innerHTML=rating(shelf)
+ updateGameNav(shelf)
+ if(!selector)return
  const focus=el.querySelector(selector+':not(:disabled)')||el.querySelector('.reorder button:not(:disabled)')||el.querySelector('[data-action=rank]')
  focus?.focus({preventScroll:true})
 }
@@ -885,9 +912,9 @@ function refreshRelated(){
  }
  updateRows()
 }
-modal.addEventListener('scroll',()=>{
- if(modalState==='game')modal.classList.toggle('scrolled',modal.scrollTop>102)
-})
+modal.addEventListener('scroll',({target})=>{
+ if(modalState==='game'&&target.matches('.dialogBody'))modal.classList.toggle('scrolled',target.scrollTop>102)
+},true)
 modal.addEventListener('toggle',({target})=>{
  if(target.open&&target.matches('.related details')){
    target.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'})
@@ -954,9 +981,29 @@ function description(g,heading){
   </div>
  </header>${gameText(g)}`
 }
-function details(g){
+function details(g,direction=0){
  dialogGame=g
- popup('game',g.name,heading=>description(g,heading)+`<div id="rating">${rating()}</div>`+related(g))
+ rankChanged=false
+ const shelf=shelfPosition(board.items,g.id)
+ const content=heading=>description(g,heading)+`<div id="rating">${rating(shelf)}</div>`+related(g)
+ if(!direction){
+   popup('game',g.name,heading=>`<div class="gameContent">${content(heading)}</div>`)
+   updateGameNav(shelf)
+ }else{
+   // Keep the dialog, close button and arrows mounted while replacing this game's contents.
+   const body=modal.querySelector('.dialogBody'),sheet=modal.querySelector('.gameContent')
+   const previousHeight=body.offsetHeight
+   for(const node of [body,sheet])for(const animation of node.getAnimations())animation.cancel()
+   sheet.innerHTML=content(modalHeading(g.name))
+   $('.gameBar span').textContent=g.name
+   body.scrollTop=0
+   modal.classList.remove('scrolled')
+   updateGameNav(shelf)
+   if(!document.activeElement.matches('.gameArrow:not([hidden]),#dismiss'))$('#modalTitle').focus({preventScroll:true})
+   const height=body.offsetHeight
+   if(height!==previousHeight)animate(body,[{height:previousHeight+'px'},{height:height+'px'}],220)
+   animate(sheet,[{opacity:.23,transform:`translateX(${direction*24}px)`},{opacity:1,transform:'none'}],220)
+ }
  refreshRelated()
  fetchScore(g)
  if(!offlineFile&&psId(g.id)&&!g.coverId&&!g.description)fetchPlayStationDescription(g)
@@ -1225,6 +1272,8 @@ async function act(button){
    case 'undoRemoval':return undoRemoval()
    case 'earlier':return reorder(-1)
    case 'later':return reorder(1)
+   case 'prevGame':return browseGame(-1)
+   case 'nextGame':return browseGame(1)
    case 'collapse':return collapseSearch()
    case 'theme':return updateTheme(true)
    case 'start':return choose()
@@ -1326,6 +1375,12 @@ document.addEventListener('click',event=>{
  })
 })
 modal.addEventListener('keydown',e=>{
+ if(modalState==='game'&&!e.defaultPrevented&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
+    (e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.target.isContentEditable&&!e.target.matches('input,textarea,select')){
+   e.preventDefault()
+   browseGame(e.key==='ArrowLeft'?-1:1)
+   return
+ }
  if(e.key==='Enter'&&!e.isComposing&&e.target.matches('.captionField input')){
    e.preventDefault()
    const next=e.target.closest('label').nextElementSibling

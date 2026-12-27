@@ -175,3 +175,23 @@ window.addEventListener('blur',()=>finish(true))
 window.addEventListener('resize',()=>finish(true))
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finish(true)})
 editor.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()})
+
+// Keep native vertical scrolling, pinch zoom and interactions with the rating controls.
+let gameSwipe
+function swipeStep(dx,dy){
+ return Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.5?(dx<0?1:-1):0
+}
+modal.addEventListener('pointerdown',e=>{
+ gameSwipe=null
+ if(modalState!=='game'||!e.isPrimary||e.pointerType!=='touch'||!e.target.closest('.gameContent')||
+    e.target.closest('button,a,input,label,summary,.family,.similar'))return
+ gameSwipe={pointer:e.pointerId,x:e.clientX,y:e.clientY,game:dialogGame}
+})
+modal.addEventListener('pointercancel',()=>{gameSwipe=null})
+modal.addEventListener('pointerup',e=>{
+ const start=gameSwipe
+ gameSwipe=null
+ if(!start||start.pointer!==e.pointerId||start.game!==dialogGame)return
+ const step=swipeStep(e.clientX-start.x,e.clientY-start.y)
+ if(step)browseGame(step)
+})
