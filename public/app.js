@@ -735,6 +735,8 @@ function add(ids,source){
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
+ const tray=rect&&!modal.open?$('.tray'):null
+ const shift=tray&&!tray.scrollTop?rememberSlots([tray]):null
  if(removedGame&&fresh.some(game=>game.id===catalogId(removedGame.item))){
    removedGame=null
    hideToast()
@@ -745,10 +747,11 @@ function add(ids,source){
     $('#addedNote').textContent='Добавлено в «Без оценки» · '+count(fresh.length)
     if(dialogGame&&board.items.find(i=>i.id===dialogGame.id)?.rank===null)refreshRating()
     refreshRelated()
- }else if(rect){
-   $('.tray').scrollTop=0
+ }else if(tray){
+   tray.scrollTop=0
    $('#searchMessage').textContent=fresh[0].name+' · Без оценки — '+count(board.items.filter(i=>!i.rank).length)
    fly(fresh[0],rect)
+   shift?.()
  }
 }
 function removeGame(){
@@ -993,14 +996,16 @@ function details(g,direction=0){
  }else{
    // Keep the dialog, close button and arrows mounted while replacing this game's contents.
    const body=modal.querySelector('.dialogBody'),sheet=body.querySelector('.gameContent')
-   for(const animation of sheet.getAnimations())animation.cancel()
    sheet.innerHTML=content(modalHeading(g.name))
    $('.gameBar span').textContent=g.name
    body.scrollTop=0
    modal.classList.remove('scrolled')
    updateGameNav(shelf)
    if(!document.activeElement.matches('.gameArrow:enabled,#dismiss'))$('#modalTitle').focus({preventScroll:true})
-   animate(sheet,[{opacity:.23,transform:`translateX(${direction*24}px)`},{opacity:1,transform:'none'}],220)
+   // Keep the rating controls still when paging through a shelf.
+   for(const part of sheet.querySelectorAll('.aboutGame,.desc')){
+     animate(part,[{opacity:.55,transform:`translateX(${direction*14}px)`},{opacity:1,transform:'none'}],280)
+   }
  }
  refreshRelated()
  fetchScore(g)
@@ -1017,7 +1022,7 @@ function setRank(rank){
  move(dialogGame.id,rank)
  rankChanged=true
  refreshRating(rank?`[data-action=rank][data-rank="${rank}"]`:'[data-action=rank]')
- if(rank)animate($('#rating .on'),[{transform:'scale(.91)'},{transform:'scale(1.05)',offset:.6},{transform:'none'}],210)
+ if(rank)animate($('#rating .on'),[{transform:'scale(.95)'},{transform:'none'}],245)
  $('#addedNote').textContent=rank?'Игра на полке '+shelfTitle(rank):'Игра возвращена в «Без оценки»'
  settle(dialogGame.id)
 }

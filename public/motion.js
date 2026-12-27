@@ -1,27 +1,64 @@
 'use strict';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const animate=(el,frames,duration)=>!reduced.matches&&el?.animate(frames,{duration,easing:'cubic-bezier(.18,.75,.24,1)'})
+const animate=(el,frames,duration,easing='cubic-bezier(.25,.4,.3,1)')=>!reduced.matches&&el?.animate(frames,{duration,easing})
 const locate=id=>editor.querySelector('.card[data-id="'+id+'"]')
+// Keep the floating cover until it reaches the slot, even over a scrollable tray.
+function glide(copy,dest,target,duration){
+ const w=copy.offsetWidth,h=copy.offsetHeight
+ if(!w||!target.width)return copy.remove()
+ const x=target.left+(target.width-w)/2,y=target.top+(target.height-h)/2
+ const flight=animate(copy,[
+   {transform:copy.style.transform},
+   {opacity:1,offset:.95},
+   {opacity:0,transform:`translate3d(${x}px,${y}px,0) rotate(0deg) scale(${target.width/w})`}
+ ],duration,'cubic-bezier(.28,.2,.26,1)')
+ animate(dest,[{opacity:0},{opacity:0,offset:.65},{opacity:1,offset:.88},{opacity:1}],duration,'linear')
+ flight.onfinish=flight.oncancel=()=>copy.remove()
+}
 function fly(g,rect){
  const dest=locate(g.id)
  if(!dest||reduced.matches)return
  const target=dest.querySelector('.art').getBoundingClientRect()
- if(target.top<0||target.bottom>innerHeight){animate($('#unrated'),[{transform:'scale(1.45)'},{transform:'none'}],300);toast(g.name+' · Без оценки');return}
+ if(target.top<0||target.bottom>innerHeight){animate($('#unrated'),[{transform:'scale(1.18)'},{transform:'none'}],320);toast(g.name+' · Без оценки');return}
  const copy=dest.querySelector('.art').cloneNode(true)
  copy.classList.add('ghost')
- Object.assign(copy.style,{left:target.x+'px',top:target.y+'px',width:target.width+'px',height:target.height+'px',transformOrigin:'left top'})
+ copy.style.width=rect.width+'px'
+ copy.style.transform=`translate3d(${rect.x}px,${rect.y}px,0) rotate(-3deg) scale(1)`
  document.body.append(copy)
- const flight=animate(copy,[{transform:`translate(${rect.x-target.x}px,${rect.y-target.y}px) scale(${rect.width/target.width}) rotate(-9deg)`},{transform:'none'}],285)
- animate(dest,[{opacity:0},{opacity:0,offset:.87},{opacity:1}],290)
- flight.onfinish=()=>copy.remove()
+ glide(copy,dest,target,350)
 }
-function settle(id,rect){
+function settle(id,held){
  const el=locate(id)
- if(!el)return
- const r=el.getBoundingClientRect()
- const dx=rect?rect.left-r.left:0,dy=rect?rect.top-r.top:-9
- animate(el,[{transform:`translate(${dx}px,${dy}px) scale(1.06) rotate(3deg)`},{transform:'scale(.966)',offset:.75},{transform:'none'}],220)
- animate(el.closest('.drop'),[{boxShadow:'inset 0 0 0 1px var(--rim)',backgroundColor:'var(--active)'},{boxShadow:'none',backgroundColor:'var(--soft)'}],340)
+ if(!el||reduced.matches)return held?.remove()
+ if(held)return glide(held,el,el.querySelector('.art').getBoundingClientRect(),280)
+ animate(el,[{transform:'translateY(-5px) scale(1.025)'},{transform:'none'}],260)
+ animate(el.closest('.drop'),[{offset:0,boxShadow:'inset 0 0 0 1px var(--rim)',backgroundColor:'var(--active)'}],380)
+}
+// Finish any in-progress preview from its visible position. Only measure the
+// affected rows once per edit, never while following the pointer.
+function rememberSlots(lanes,skip){
+ if(reduced.matches)return
+ const slots=[]
+ for(const lane of new Set(lanes)){
+   if(!lane)continue
+   const box=lane.getBoundingClientRect()
+   const top=Math.max(0,box.top),bottom=Math.min(innerHeight,box.bottom)
+   for(const card of lane.children){
+     if(card===skip||!card.classList.contains('card'))continue
+     const r=card.getBoundingClientRect()
+     if(r.top>bottom)break
+     if(r.bottom>=top)slots.push({card,x:r.left-box.left,y:r.top-box.top+lane.scrollTop,width:r.width})
+   }
+ }
+ return ()=>{
+   const shifts=slots.map(({card,x,y,width})=>({card,dx:x-card.offsetLeft,dy:y-card.offsetTop,width}))
+   for(const {card,dx,dy,width} of shifts){
+     if(Math.abs(dx)<1&&Math.abs(dy)<3)continue
+     // Don't send a wrapped card flying across the full width of a shelf.
+     const from=Math.abs(dx)>width*1.6?{opacity:.5,transform:'translateY(5px)'}:{transform:`translate(${dx}px,${dy}px)`}
+     animate(card,[from,{transform:'none'}],240)
+   }
+ }
 }
 let drag=null,suppress=false
 // A new press is deliberate even immediately after a drop.
@@ -49,7 +86,7 @@ function beginDrag(){
 function position(d){
  const x=Math.min(innerWidth-76,Math.max(8,d.x+(d.touch?-32:16)))
  const y=Math.min(innerHeight-123,Math.max(8,d.y-(d.touch?148:76)))
- d.ghost.style.transform=`translate3d(${x}px,${y}px,0)`+(reduced.matches?'':' rotate(4deg)')
+ d.ghost.style.transform=`translate3d(${x}px,${y}px,0)`+(reduced.matches?'':' rotate(2.5deg)')
  const badgeX=statusMeta[d.zone?.dataset.rank]?Math.max(76,Math.min(innerWidth-76,x+32)):x+32
  d.badge.style.transform=`translate3d(${badgeX}px,${y+87}px,0) translateX(-50%)`
 }
@@ -153,10 +190,12 @@ function finish(cancel,event){
  clearTimeout(d.timer);if(!d.ghost)return
  suppress=true;setTimeout(()=>suppress=false,80)
  cancelAnimationFrame(d.frame)
- const r=d.ghost.getBoundingClientRect()
  // pointerup can arrive before the scheduled animation frame.
  const target=cancel?null:targetAt({...d,x:event.clientX,y:event.clientY})
- d.ghost.remove();d.badge.remove()
+ const lanes=[d.card.parentElement]
+ if(target?.zone)lanes.push(target.zone.querySelector('.lane')||target.zone)
+ const shift=rememberSlots(lanes,d.card)
+ d.badge.remove()
  clearPreview(d)
  d.card.classList.remove('lifted')
  if(target?.zone&&board&&!board.readonly){
@@ -165,7 +204,8 @@ function finish(cancel,event){
    $('#searchMessage').textContent=(rank?'Полка '+shelfTitle(rank):'Без оценки')+' · Позиция '+(target.index+1)
  }
  document.body.classList.remove('dragging')
- settle(d.id,r)
+ shift?.()
+ settle(d.id,d.ghost)
 }
 document.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation()}},true)
 window.addEventListener('pointerup',e=>{if(drag?.ptr===e.pointerId)finish(false,e)})
