@@ -26,7 +26,7 @@ async function exportPNG(b,button){
  const levels=shelfIds(snapshot),scaleSize=ranks(snapshot).length,light=isLight(),original=button.innerHTML
  button.disabled=true;button.textContent='Готовим PNG…'
  try{
-  const columns=9,cell=247,row=349,width=218,heightCover=327
+  const columns=10,cell=222,row=323,width=202,heightCover=303
   const rows=levels.map(rank=>snapshot.items.filter(i=>i.rank===rank).map(entry))
   const heights=rows.map(games=>Math.max(165,Math.ceil(games.length/columns)*row+32))
   const gap=levels.length>scaleSize?24:0

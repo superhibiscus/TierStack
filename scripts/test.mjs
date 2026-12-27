@@ -817,6 +817,45 @@ test('Проверка расчётного контраста текста и �
  }
  t.diagnostic('Минимальный контраст текста для '+checks.length+' тестовых сочетаний — '+Math.min(...checks).toFixed(2)+':1')
 })
+test('Полоска и закрытие уведомления используют общий таймер с паузой',()=>{
+ const document=new EventTarget(),box=new EventTarget(),states=new Set()
+ let clock
+ box.classList={add:s=>states.add(s),remove:s=>states.delete(s)}
+ box.matches=selector=>states.has(selector)
+ box.querySelector=()=>({animate(frames,options){
+   clock={...options,playState:'running',pause(){this.playState='paused'},
+     play(){this.playState='running'},cancel(){this.playState='idle'}}
+   return clock
+ }})
+ const show=runInNewContext(component('const toastBox=','function reveal(target)')+';toast',{
+   $:()=>box,document,matchMedia:()=>({matches:true}),reduced:{matches:false},esc:String,clearTimeout
+ })
+ show('Удалено','<button>Вернуть</button>')
+ assert.equal(clock.duration,5000)
+ assert.match(box.innerHTML,/toastTrack/)
+ for(const [selector,enter,leave] of [[':hover','pointerenter','pointerleave'],[':focus-within','focusin','focusout']]){
+   states.add(selector)
+   box.dispatchEvent(new Event(enter))
+   assert.equal(clock.playState,'paused')
+   states.delete(selector)
+   box.dispatchEvent(new Event(leave))
+   assert.equal(clock.playState,'running')
+ }
+ document.hidden=true
+ document.dispatchEvent(new Event('visibilitychange'))
+ assert.equal(clock.playState,'paused')
+ document.hidden=false
+ document.dispatchEvent(new Event('visibilitychange'))
+ assert.equal(clock.playState,'running')
+ const old=clock
+ show('Другая игра','<button>Вернуть</button>')
+ assert.equal(old.playState,'idle')
+ assert.equal(old.onfinish,null)
+ assert.ok(states.has('visible'))
+ clock.onfinish()
+ assert.equal(box.inert,true)
+ assert.ok(!states.has('visible'))
+})
 test('Отмена удаления возвращает игру, позицию и отметку о прохождении только в исходный список',()=>{
  editorTest(`
  board=emptyBoard('points')

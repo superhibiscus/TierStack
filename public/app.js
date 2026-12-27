@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const esc=escapeHTML,editor=$('#editor'),modal=$('#modal'),home=$('#home')
-let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,toastTimer,dialogGame,modalState=''
+let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,dialogGame,modalState=''
 let modalOpener,queryRequest,metadataRequest,remainingResults=[],removedGame,rankChanged=false
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
@@ -50,6 +50,7 @@ const paths={
  next:'m9 6 6 6-6 6',
  external:'M6 18 18 6M6 6h12v12',
  reset:'M3 11a9 9 0 1 1 2.4 7.1M3 5v6h6',
+ undo:'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5Z',
  share:'M8 9H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-9a2 2 0 0 0-2-2h-3M12 15V2m-5 5 5-5 5 5',
  save:'M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7 3v6h9V3M7 21v-8h10v8',
@@ -81,27 +82,47 @@ function updateTheme(change=false){
  $('#theme').setAttribute('aria-label','Включить '+(isLight()?'тёмную':'светлую')+' тему')
  $('meta[name=theme-color]').content=isLight()?'#ffffff':'#000000'
 }
-function hideToast(){
+const toastBox=$('#toast')
+let toastTimer,toastClock
+function stopToastClock(){
  clearTimeout(toastTimer)
- const t=$('#toast')
- t.classList.remove('visible')
- t.inert=true
+ if(toastClock){
+   toastClock.onfinish=null
+   toastClock.cancel()
+   toastClock=null
+ }
+}
+function hideToast(){
+ stopToastClock()
+ toastBox.classList.remove('visible')
+ toastBox.inert=true
+}
+function syncToastClock(){
+ if(!toastClock)return
+ const hovering=matchMedia('(hover:hover)').matches&&toastBox.matches(':hover')
+ if(document.hidden||hovering||toastBox.matches(':focus-within'))toastClock.pause()
+ else if(toastClock.playState==='paused')toastClock.play()
 }
 function toast(text,action=''){
- const t=$('#toast')
- t.innerHTML=`<span>${esc(text)}</span>${action}`
- t.inert=false
- t.classList.add('visible')
- clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>{
-   if(!t.matches(':focus-within,:hover'))hideToast()
- },action?9000:2700)
+ stopToastClock()
+ const track=action?'<span class="toastTrack" aria-hidden="true"><i></i></span>':''
+ toastBox.innerHTML=`<span class="toastMessage">${esc(text)}</span>${action}${track}`
+ toastBox.inert=false
+ toastBox.classList.add('visible')
+ if(!action){
+   toastTimer=setTimeout(hideToast,2700)
+   return
+ }
+ // The shrinking bar is the clock. Pausing it also pauses dismissal.
+ toastClock=toastBox.querySelector('.toastTrack i').animate(
+   [{transform:'scaleX(1)'},{transform:'scaleX(0)'}],
+   {duration:5000,easing:reduced.matches?'steps(5)':'linear',fill:'both'}
+ )
+ toastClock.onfinish=hideToast
+ syncToastClock()
 }
-for(const event of ['focusout','pointerleave'])$('#toast').addEventListener(event,()=>{
- if(!$('#toast').matches('.visible'))return
- clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>{if(!$('#toast').matches(':focus-within,:hover'))hideToast()},3000)
-})
+for(const event of ['focusin','focusout','pointerenter','pointerleave'])toastBox.addEventListener(event,syncToastClock)
+document.addEventListener('visibilitychange',syncToastClock)
 function reveal(target){
  if(!target)return
  hideToast()
@@ -732,7 +753,7 @@ function removeGame(){
  persist(board)
  drawBoard(item.id)
  closeModal()
- toast('Удалено · '+name,btn('undoRemoval','Вернуть'))
+ toast('Удалено · '+name,btn('undoRemoval','Вернуть','undo','primary'))
 }
 function undoRemoval(){
  if(!removedGame||!board||board.readonly)return

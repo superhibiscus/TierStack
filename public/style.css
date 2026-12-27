@@ -96,7 +96,8 @@ i{display:inline-flex}
 [data-theme=light] .brand img{filter:invert(1)}
 .top nav{gap:12px}
 .my{font-size:.92rem;padding:0 17px}
-#home{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(100px,13.2vh,152px) 20px clamp(24px,4.7vh,65px);gap:clamp(32px,6.6vh,100px);position:relative;isolation:isolate;overflow:hidden}
+/* Keep the isolated blend group opaque while the sky fades between themes. */
+#home{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(100px,13.2vh,152px) 20px clamp(24px,4.7vh,65px);gap:clamp(32px,6.6vh,100px);position:relative;isolation:isolate;overflow:hidden;background:var(--bg)}
 body:not(.editing) .top{position:absolute;inset:0 0 auto}
 .space{position:absolute;inset:0;z-index:-1;background:#000;pointer-events:none;overflow:hidden}
 .space>*{position:absolute;inset:0}
@@ -108,6 +109,7 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
 [data-theme=light] .space{filter:invert(1);opacity:.69}
 .intro{text-align:center;margin:auto;display:flex;align-items:center;flex-direction:column;width:100%}
 .heroArt{position:relative;width:clamp(222px,min(27vw,34svh),370px);margin:0 auto clamp(20px,3vh,36px);pointer-events:none}
+/* Switch inversion and blend mode together so the black matte stays invisible. */
 .controller{mix-blend-mode:screen;animation:reveal .8s var(--ease)}
 .controller img{display:block;width:100%;height:auto;transform:rotate(-5deg);animation:float 3.8s ease-in-out 1}
 [data-theme=light] .controller{mix-blend-mode:multiply;filter:invert(1)}
@@ -431,11 +433,29 @@ summary{cursor:pointer;list-style:none;padding:14px 0;font-weight:530;transition
 summary:hover{opacity:.79}
 summary::-webkit-details-marker{display:none}
 summary svg{transition:transform .18s}
-#toast{display:block;pointer-events:none;position:fixed;z-index:45;bottom:6vh;left:50%;max-width:90%;width:max-content;padding:14px 21px;background:var(--hi);color:var(--ink);box-shadow:0 8px 36px var(--shade);border-radius:18px;opacity:0;transform:translate(-50%,18px);transition:.22s}
-#toast:has(button){display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 10px 6px 18px;font-size:.94rem}
-#toast span{flex:1 1 7em;overflow-wrap:anywhere;line-height:1.35}
-#toast button{padding-inline:12px;color:inherit;font-weight:680;pointer-events:auto}
-#toast button:focus-visible{outline-color:var(--ink)}
+#toast{
+ position:fixed;z-index:45;bottom:6vh;left:50%;width:max-content;max-width:min(480px,calc(100% - 24px));
+ display:flex;align-items:center;gap:16px;padding:14px 20px;pointer-events:none;
+ color:var(--fg);background:linear-gradient(140deg,var(--shine),transparent 65%),var(--surface);
+ border:1px solid var(--rim);border-radius:19px;
+ box-shadow:inset 0 1px var(--shine),0 8px 32px var(--shade),0 2px 6px #0001;
+ font-size:.94rem;line-height:1.35;opacity:0;transform:translate(-50%,14px);
+ transition:opacity .18s,transform .22s var(--ease)
+}
+#toast:has(button){padding:8px 10px 12px 17px}
+#toast.visible:has(button){pointer-events:auto}
+.toastMessage{min-width:0;overflow-wrap:anywhere}
+#toast:has(button) .toastMessage{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#toast button{
+ flex:none;gap:6px;min-height:44px;padding-inline:14px;border-radius:13px;
+ font-size:.9rem;font-weight:640;color:var(--ink);background:var(--hi)
+}
+#toast button:focus-visible{outline-offset:2px}
+.toastTrack{
+ position:absolute;inset:auto 16px 5px;height:2px;background:var(--line);
+ border-radius:2px;overflow:hidden;pointer-events:none
+}
+.toastTrack i{display:block;height:100%;border-radius:inherit;background:var(--grey);transform:scaleX(0);transform-origin:left}
 .toShelves{display:none}
 #toast.visible{opacity:1;transform:translate(-50%,0)}
 /* Editor */
@@ -446,7 +466,7 @@ summary svg{transition:transform .18s}
 [data-theme=light] .editing{--mist:#8798e11a;--pane:#fbfbfd;--inset:#1b244909}
 .editing .top,#editor{max-width:1700px;margin:auto;padding:21px clamp(22px,4vw,85px)}
 .editing .top{border-bottom:1px solid var(--line)}
-#editor{padding-top:30px;padding-bottom:60px;--cardWidth:88px}
+#editor{padding-top:30px;padding-bottom:60px}
 .errorPage h1{font-size:clamp(1.5rem,4vw,2rem);letter-spacing:-.03em}
 .errorPage{text-align:center;margin:15vh auto;display:grid;gap:22px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-bottom:26px}
@@ -498,11 +518,18 @@ summary svg{transition:transform .18s}
 .rankCaption:empty{display:none}
 [data-theme=light] :is(.rank,.scale strong){color:color-mix(in srgb,var(--tone) 34%,#141419)}
 .lane,.tray{display:flex;flex-wrap:wrap;gap:10px;flex:1;align-items:flex-start}
-.lane{padding:2px 0;min-width:0}
+.lane{padding:2px 0;min-width:0;--gap:8px;gap:var(--gap);--half-gap:calc(var(--gap) / 2)}
 .shelf.over .lane:empty{border:1px dashed color-mix(in srgb,var(--tone) 56%,var(--muted));border-radius:12px;align-items:center;justify-content:center}
 .shelf.over .lane:empty::after{content:"Отпусти здесь";color:var(--fg);font-size:.875rem}
 .shelf.over .rank,[data-theme=light] .shelf.over .rank{background:var(--tone);color:#15151a}
-.card{flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;width:var(--cardWidth,76px);gap:1px;border-radius:10px;padding:0;cursor:grab;user-select:none;-webkit-touch-callout:none;position:relative;text-align:left;transition:box-shadow .16s,opacity .16s}
+.card{flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;width:100%;gap:1px;border-radius:10px;padding:0;cursor:grab;user-select:none;-webkit-touch-callout:none;position:relative;text-align:left;transition:box-shadow .16s,opacity .16s}
+/* Reserve empty tracks on short rows. Leave half a pixel for grid rounding. */
+@media(width > 760px){
+ .lane:not(:empty){
+  display:grid;align-content:start;
+  grid-template-columns:repeat(auto-fill,minmax(max(68px,(100% - 9 * var(--gap) - .5px) / 10),1fr))
+ }
+}
 .readonly .card{cursor:pointer}
 @media(hover:hover){body:not(.dragging) .card:hover:not(:disabled){transform:translateY(-3px);background:transparent;transition:transform .16s var(--ease)}}
 .card:has(.caption) .art{margin-bottom:5px}
@@ -551,7 +578,6 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .inbox{border-top:1px solid var(--line);margin-top:16px;padding-top:18px}
 #unrated{display:inline-grid;place-items:center;background:var(--active);min-width:28px;min-height:26px;border-radius:12px;font-size:.87rem}
 .tray{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:140px;padding:2px;max-height:35vh;overflow-y:auto;border-radius:12px}
-.tray .card{width:100%}
 .tray .empty{grid-column:1/-1;border:1px dashed var(--rim);border-radius:16px;padding:20px 4px;height:100%}
 .remoteState{padding-left:6px}
 .remoteState:empty{display:none}
@@ -594,7 +620,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .shelves{width:100%;gap:9px}
  .rank small{display:none}
  .editing .top{padding:18px 14px}
- #editor{padding:21px 12px 52px;--cardWidth:68px}
+ #editor{padding:21px 12px 52px}
  .tools{width:100%;gap:8px}
  .tools [data-action=share]{padding-inline:12px}
  .fileTools{flex:auto}
@@ -604,7 +630,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .tray{grid-template-columns:repeat(auto-fill,minmax(65px,1fr));min-height:90px}
  .shelf{min-height:80px;gap:8px;padding:6px}
  .rank{width:48px;font-size:1.4rem}
- .lane{gap:8px;--half-gap:4px}
+ .lane .card{width:68px}
  .matches{max-height:min(38dvh,230px)}.result .art{width:32px}
  body:not(.dragging) .inbox.vacant{display:none}
  /* An empty tray doubles as a drop target without shifting the shelves. */
@@ -890,8 +916,10 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .sharedRating:has(.sharedStatus){font-size:.94rem}
 }
 /* Leave room for three covers plus two gaps when the rank column is wider. */
-.shelves:is(.captioned,:has(.statusShelf)) .lane .card{
- max-width:calc((100% - 4 * var(--half-gap,5px) - .1px)/3)
+@media(max-width:760px){
+ .shelves:is(.captioned,:has(.statusShelf)) .lane .card{
+  max-width:calc((100% - 4 * var(--half-gap) - .1px)/3)
+ }
 }
 
 @supports(padding:max(0px)){
@@ -905,7 +933,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  }
 }
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-.changing,.changing .space,.changing .top,.changing .controller,.changing button,.changing .shelf,.changing .panel{transition:color .22s,background-color .22s,filter .23s,opacity .22s,border-color .22s}
+.changing,.changing #home,.changing .space,.changing .top,.changing button,.changing .shelf,.changing .panel{transition:color .22s,background-color .22s,filter .23s,opacity .22s,border-color .22s}
 @media (prefers-reduced-motion:reduce){.changing{transition:none!important}}
 .hint{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .chartTitle{padding-block:0;gap:4px;font-weight:550;color:var(--fg)}
