@@ -28,31 +28,6 @@
 </head>
 <body>
   <div id="launch" aria-hidden="true" inert>
-    <svg class="ripple" viewBox="-500 -85 1000 170" width="0" height="0" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="waveLight" y2="0">
-          <stop stop-color="var(--silver)" stop-opacity=".04"/>
-          <stop offset=".13" stop-color="var(--lit)" stop-opacity=".84"/>
-          <stop offset=".34" stop-color="var(--silver)" stop-opacity=".18"/>
-          <stop offset=".5" stop-color="var(--edge)" stop-opacity="0"/>
-          <stop offset=".66" stop-color="var(--silver)" stop-opacity=".18"/>
-          <stop offset=".87" stop-color="var(--lit)" stop-opacity=".84"/>
-          <stop offset="1" stop-color="var(--silver)" stop-opacity=".04"/>
-        </linearGradient>
-        <radialGradient id="waveGlass">
-          <stop offset=".72" stop-color="var(--glow)" stop-opacity="0"/>
-          <stop offset=".93" stop-color="var(--glow)" stop-opacity=".05"/>
-          <stop offset=".985" stop-color="var(--glow)" stop-opacity=".23"/>
-          <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <ellipse rx="496" ry="80" fill="url(#waveGlass)"/>
-      <g stroke="url(#waveLight)">
-        <ellipse rx="491" ry="79" vector-effect="non-scaling-stroke"/>
-        <ellipse rx="459" ry="71" vector-effect="non-scaling-stroke" opacity=".32"/>
-        <ellipse rx="428" ry="65" vector-effect="non-scaling-stroke" opacity=".14"/>
-      </g>
-    </svg>
     <svg class="emblem" viewBox="-4 -5 48 48" width="0" height="0" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <path id="crown" d="M18.8 2.4a2.7 2.7 0 0 1 2.4 0l17.3 8.5a.7.7 0 0 1 0 1.25l-6.7 3.3L24 11.6v21.8l-4 2-4-2V11.6l-7.8 3.85-6.7-3.3a.7.7 0 0 1 0-1.25Z"/>
@@ -60,7 +35,7 @@
         <linearGradient id="platinum" x1=".2" y1=".07" x2=".68" y2="1">
           <stop stop-color="var(--lit)"/>
           <stop offset=".24" stop-color="var(--silver)"/>
-          <stop offset=".425" stop-color="var(--edge)"/>
+          <stop offset=".425" stop-color="#97a4b9"/>
           <stop offset=".45" stop-color="var(--silver)"/>
           <stop offset=".68" stop-color="var(--lit)"/>
           <stop offset="1" stop-color="var(--silver)"/>
@@ -92,14 +67,48 @@
         <clipPath id="silhouette">
           <use href="#crown"/><use href="#wing"/><use href="#wing" transform="translate(40) scale(-1 1)"/>
         </clipPath>
+        <linearGradient id="sparkLight">
+          <stop stop-color="#7d9ecc" stop-opacity="0"/>
+          <stop offset=".76" stop-color="#c5e1ff" stop-opacity=".85"/>
+          <stop offset="1" stop-color="#fff"/>
+        </linearGradient>
+        <path id="spark" fill="url(#sparkLight)" d="M-6.2 0 -.34-.3a.3.3 0 0 1 0 .6Z"/>
+        <linearGradient id="tailLight" x1="0" x2="1" y2="0">
+          <stop stop-color="#94b7e7" stop-opacity="0"/>
+          <stop offset="1" stop-color="#e4f2ff"/>
+        </linearGradient>
+        <path id="trail" fill="url(#tailLight)" d="M1.9 16.7-28 30.4 2.2 17.45ZM2.6 23.45-18 33.25 3.2 24.55Z"/>
+        <g id="seam" fill="url(#catchlight)">
+          <ellipse rx="12" ry="3" opacity=".65"/>
+          <ellipse rx="18" ry=".46"/>
+          <ellipse rx="5" ry=".88"/>
+        </g>
         <g id="facetShape">
           <use href="#wing" y=".87" fill="url(#bevel)"/>
           <use href="#wing" fill="url(#facet)" stroke="var(--silver)" stroke-width=".2"/>
           <path d="M1.65 16.3 12.6 21.7v.46L1.65 16.8Z" fill="var(--lit)"/>
         </g>
       </defs>
+      <g class="sparks" transform="translate(6 16)">
+        <use href="#spark" style="--angle:211deg;--reach:57px"/>
+        <use href="#spark" style="--angle:203deg;--reach:34px"/>
+        <use href="#spark" style="--angle:190deg;--reach:48px"/>
+        <use href="#spark" style="--angle:175deg;--reach:65px"/>
+        <use href="#spark" style="--angle:166deg;--reach:32px"/>
+        <use href="#spark" style="--angle:150deg;--reach:45px"/>
+        <use href="#spark" style="--angle:132deg;--reach:28px"/>
+      </g>
+      <g class="sparks" transform="translate(34 16)">
+        <use href="#spark" style="--angle:-41deg;--reach:36px"/>
+        <use href="#spark" style="--angle:-27deg;--reach:61px"/>
+        <use href="#spark" style="--angle:-21deg;--reach:31px"/>
+        <use href="#spark" style="--angle:-9deg;--reach:50px"/>
+        <use href="#spark" style="--angle:8deg;--reach:58px"/>
+        <use href="#spark" style="--angle:27deg;--reach:44px"/>
+        <use href="#spark" style="--angle:46deg;--reach:27px"/>
+      </g>
       <g>
-        <g class="piece">
+        <g class="crown">
           <use href="#crown" y=".91" fill="url(#bevel)"/>
           <use href="#crown" fill="url(#platinum)" stroke="var(--silver)" stroke-width=".18"/>
           <path d="M1.3 11.55 20 2.4l18.7 9.15-6.9 3.9L20 9.6 8.2 15.45Z" fill="var(--lit)" opacity=".32"/>
@@ -108,8 +117,20 @@
           <path d="M1.6 11.25 19 2.8a2.3 2.3 0 0 1 2 0l17.4 8.45" stroke="var(--lit)" stroke-width=".38"/>
           <path d="M20 10.1v25" stroke="var(--lit)" stroke-width=".23" opacity=".78"/>
         </g>
-        <g class="piece leftFacet"><use href="#facetShape"/></g>
-        <g class="piece rightFacet"><use href="#facetShape" transform="translate(40) scale(-1 1)"/></g>
+        <g class="wing">
+          <use class="trail" href="#trail"/>
+          <use href="#facetShape"/>
+        </g>
+        <g transform="translate(40) scale(-1 1)">
+          <g class="wing">
+            <use class="trail" href="#trail"/>
+            <use href="#facetShape"/>
+          </g>
+        </g>
+        <g class="contact">
+          <use href="#seam" transform="translate(7 16) rotate(26)"/>
+          <use href="#seam" transform="translate(33 16) rotate(-26)"/>
+        </g>
         <g clip-path="url(#silhouette)">
           <g class="sweep"><rect width="17" height="45" y="-3" transform="skewX(-19)" fill="url(#glint)"/></g>
         </g>
@@ -120,7 +141,6 @@
         </g>
       </g>
     </svg>
-    <div class="wordmark"><span>TierStack</span></div>
   </div>
   <script id="playIntro">
     // The mark is decorative. First input always belongs to the page underneath.
