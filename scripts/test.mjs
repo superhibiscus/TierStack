@@ -11,7 +11,7 @@ function client(compress=true,globals={}){
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
+ globalThis.returnValue={searchPlayStation,playStationDescription,psProducts,bannerURL,steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
  `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,AbortSignal,setTimeout,clearTimeout,...globals})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
@@ -811,6 +811,105 @@ test('Новые релизы Steam работают без Microsoft, жанр 
  assert.equal(safe.capsule,undefined)
  assert.equal(safe.hero,undefined)
  assert.equal(safe.score,undefined)
+})
+test('Игры PlayStation находятся локально по русским названиям и номерам частей',()=>{
+ const c=client(),wolvie=c.byId.get('wmarvelswolverine')
+ for(const q of ['Росомаха','Марвел Росомаха','Росомаха в Ульверине','Вульверин','Ульверин','Marvel’s Wolverine',"Marvel's Wolverine",'Wolverine','Wolverine PS5']){
+   assert.equal(c.localSearch(q)[0]?.id,wolvie.id,q)
+ }
+ assert.equal(wolvie.year,'2026')
+ assert.equal(c.platforms(wolvie),'PlayStation')
+ assert.equal(wolvie.scorePlatform,'PS5')
+ assert.ok(wolvie.score>0&&wolvie.description)
+ for(const url of [c.coverURL(wolvie),c.bannerURL(wolvie)])assert.equal(file('public/'+url).subarray(8,12).toString(),'WEBP')
+ for(const [q,id] of [['Росомаха 2009','wxmenoriginswolverine'],['Wolverine 2003','wx2wolverinesrevenge'],
+   ['Дес Стрендинг 2','3280350'],['Ghost of Yotei','wghostofyotei'],['Анчартед 4','wuncharted4athiefsend'],
+   ['God of War 2','wgodofwarii'],['The Last of Us','wthelastofus'],['Сарос','wsaros']]){
+   assert.equal(c.localSearch(q)[0]?.id,id,q)
+   assert.ok(c.byId.get(id).platforms.includes('p'))
+ }
+ for(const [code,id] of c.psProducts){
+   assert.match(code,/^[A-Z0-9]{9}$/)
+   assert.ok(c.byId.get(id)?.platforms.includes('p'),id)
+ }
+})
+const psFixture={id:'UP9000-CUSA03694_00-GRAVITYRUSH20000',name:'Gravity Rush™ 2',bucket:'games',
+ gameContentTypesList:[{key:'FULL_GAME'}],metadata:{genre:{values:['ACTION','ADVENTURE']}},
+ release_date:'2017-01-20T00:00:00Z'}
+test('PlayStation Store работает отдельно, исключает дополнения и сохраняет игру в резервной копии и ссылке',async()=>{
+ const c=client(true,{fetch:async(url,params)=>{
+  if(!url.startsWith('https://store.playstation.com/'))throw Error('offline')
+  assert.equal(params.credentials,'omit')
+  if(url.includes('/container/'))return Response.json({long_desc:'<b>To play this game on PS5, ...</b><br>Kat &amp; Raven'})
+  assert.match(url,/\/search\/US\/en\/999\/Gravity%20Rush%202\?/)
+  return Response.json({links:[psFixture,...['AVATAR','SOUNDTRACK','DEMO','ADD_ON'].map(key=>({...psFixture,gameContentTypesList:[{key}]})),
+    {...psFixture,name:'Gravity Rush 2 Upgrade'},{...psFixture,name:'Another Rush 2'},
+    {...psFixture,name:'Gravity Rush 2 Digital Comic Book'},{...psFixture,id:'../example'},{...psFixture,bucket:'video'},null]})
+ }})
+ const games=await c.discover('Gravity Rush 2',new AbortController().signal,true)
+ assert.equal(games.length,1)
+ const [game]=games
+ assert.equal(game.name,'Gravity Rush 2')
+ assert.equal(game.date,'20.01.2017')
+ assert.equal(game.genre,'Экшен')
+ assert.equal(await c.playStationDescription(game.id),'Kat & Raven')
+ const b=c.emptyBoard('points')
+ b.items=[{...c.savedItem(game,'8'),art:'https://invalid.example/',platforms:'x'}]
+ assert.ok(c.persist(b))
+ const shared=await c.readLink((await c.boardLink(b)).split('#/')[1])
+ assert.ok(shared.readonly)
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b)),shared]){
+   const card=c.entry(copy.items[0])
+   assert.equal(card.id,'p'+psFixture.id)
+   assert.equal(card.rank,'8')
+   assert.equal(card.genre,'Экшен')
+   assert.equal(c.platforms(card),'PlayStation')
+   assert.equal(card.art,undefined)
+   assert.match(c.coverURL(card),/^https:\/\/store\.playstation\.com\/.*\/UP9000-CUSA03694_00-GRAVITYRUSH20000\/image\?/)
+ }
+ b.items[0].id+='/../'
+ assert.throws(()=>c.cleanBoard(b))
+})
+test('Дисковые игры PlayStation доступны без выдуманной даты и без повторов цифровых выпусков',async()=>{
+ const games=[{...psFixture,id:'UP9000-BCUS98137_00-MOTORSTORM000000',name:'MotorStorm™',release_date:null,
+   gameContentTypesList:[{key:'DISC ONLY'}]},
+   {...psFixture,id:'UP9000-NPUA80960_00-THELASTOFUSDIG01',name:'The Last Of Us™',release_date:'2015-01-01'}]
+ const c=client(true,{fetch:async()=>Response.json({links:games})})
+ const [disc]=await c.searchPlayStation('MotorStorm')
+ assert.equal(disc.name,'MotorStorm')
+ assert.equal(disc.year,'')
+ assert.ok(c.coverURL(disc).includes('BCUS98137'))
+ const [original]=c.mergeStoreResults([],await c.searchPlayStation('The Last of Us'))
+ assert.equal(original.id,'wthelastofus')
+ assert.equal(original.year,'2013')
+})
+test('Поиск Sony на русском объединяет локализованную карточку с оригиналом по коду игры',async()=>{
+ const c=client(true,{fetch:async url=>{
+   assert.ok(decodeURIComponent(url).includes('/UA/ru/999/Росомаха?'))
+   return Response.json({links:[{...psFixture,name:'Marvel: Росомаха',id:'UP9000-PPSA03671_00-MARVELSWOLVERINE'}]})
+ }})
+ const matches=await c.searchPlayStation('Росомаха')
+ assert.equal(matches.length,1)
+ assert.equal(c.mergeStoreResults(c.localSearch('Росомаха'),matches).length,0)
+ assert.equal(c.mergeStoreResults([],matches)[0]?.id,'wmarvelswolverine')
+ assert.equal(c.entry(matches[0]).name,'Marvel’s Wolverine')
+})
+test('Steam и PlayStation одной игры объединяются даже при поэтапном выводе результатов',async()=>{
+ const c=client(true,{fetch:async url=>{
+   if(url.startsWith('catalog/'))return Response.json({response:{store_items:[gameFixture]}})
+   if(url.includes('store.playstation.com'))return Response.json({links:[{...psFixture,name:'Fixture PS4 & PS5',release_date:'2023-01-05'}]})
+   throw Error('offline')
+ }})
+ const seen=[]
+ const found=await c.discover('Fixture',new AbortController().signal,true,batch=>seen.push(...c.mergeStoreResults(seen,batch)))
+ assert.equal(found.length,2)
+ assert.equal(seen.length,1)
+ assert.equal(c.mergeStoreResults(seen,found).length,0)
+ assert.equal(seen[0].id,String(gameFixture.id))
+ assert.equal(c.platforms(seen[0]),'Steam · PlayStation')
+ const b=c.emptyBoard('points')
+ b.items=[c.savedItem(seen[0],'10')]
+ assert.equal(c.platforms(c.cleanBoard(b).items[0]),'Steam · PlayStation')
 })
 test('Steam недоступен, поиск Microsoft Store продолжает работать',async()=>{
  const c=client(true,{fetch:async url=>{

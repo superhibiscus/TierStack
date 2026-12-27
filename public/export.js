@@ -73,7 +73,15 @@ async function exportPNG(b,button){
           ctx.save();ctx.clip()
           const scale=Math.max(width/image.width,heightCover/image.height)
           const w=image.width*scale,h=image.height*scale
-          ctx.drawImage(image,x+(width-w)/2,y+(heightCover-h)/2,w,h);ctx.restore()
+          if(wideCover(image)){
+            ctx.save()
+            ctx.filter='brightness(.45) blur(16px)'
+            ctx.drawImage(image,x+width/2-w*.6,y+heightCover/2-h*.6,w*1.2,h*1.2)
+            ctx.restore()
+            const fit=width*image.height/image.width
+            ctx.drawImage(image,x,y+(heightCover-fit)/2,width,fit)
+          }else ctx.drawImage(image,x+(width-w)/2,y+(heightCover-h)/2,w,h)
+          ctx.restore()
         }
         // Manual entries and unavailable artwork still need an identifier.
         if(!image)text(g.name,x+width/2,y+heightCover/2,20,width-18,light?'#101015':'#fafafa','center')

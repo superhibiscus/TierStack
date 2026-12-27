@@ -341,6 +341,15 @@ function art(g,full=false){
  const url=coverURL(g),backup=g.local?'':directCover(g)
  return `<span class="art" aria-hidden="true"><span>${esc(g.name)}</span>${url?`<img draggable="false" alt="" ${!full?'loading="lazy"':''} src="${esc(url)}" ${backup&&backup!==url?`data-fallback="${esc(backup)}"`:''}>`:''}</span>`
 }
+// Sony often supplies square art. Keep the whole cover inside a portrait card.
+const wideCover=img=>img.naturalWidth>=img.naturalHeight*.96
+document.addEventListener('load',e=>{
+ const img=e.target
+ if(img.tagName!=='IMG'||!img.matches('.art > img')||!wideCover(img))return
+ const layer=img.previousElementSibling
+ layer.style.backgroundImage='url("'+img.currentSrc+'")'
+ layer.classList.add('artBackdrop')
+},true)
 document.addEventListener('error',e=>{
  const img=e.target
  if(img.tagName!=='IMG')return
@@ -530,7 +539,7 @@ function search(){
  remainingResults=local.slice(16)
  const more=remainingResults.length?btn('moreResults','Показать ещё · '+remainingResults.length,'','text full'):''
  const live=q.length>1&&!offlineFile
- const searching=onlineStores?'Поиск в Steam и Microsoft Store…':'Поиск в Microsoft Store…'
+ const searching=onlineStores?'Поиск в Steam, PlayStation Store и Microsoft Store…':'Поиск в PlayStation Store и Microsoft Store…'
  const nothing='В каталоге нет совпадений.'
  const hint='Результаты'
  const status=$('#searchMessage')
@@ -558,7 +567,7 @@ function search(){
        }
      }
      const message=$('.remoteState')
-     const exact=matches.filter(g=>g.platforms?.includes('s')&&norm(g.name)===norm(q))
+     const exact=matches.filter(g=>(g.platforms?.includes('s')||psId(g.id))&&norm(g.name)===norm(q))
      if(exact.length)box.querySelector('.matches').insertAdjacentHTML('afterbegin',exact.map(result).join(''))
      message.insertAdjacentHTML('beforebegin',matches.filter(g=>!exact.includes(g)).map(result).join(''))
      updateRows()
@@ -566,7 +575,7 @@ function search(){
      if(presented.length||finished)status.textContent=presented.length?hint+' · '+count(presented.length):nothing
    }
    try{
-     const found=await discover(q,controller.signal,onlineStores,steam=>append(steam,false))
+     const found=await discover(q,controller.signal,onlineStores,batch=>append(batch,false))
      append(found,true)
    }catch{
      if(token!==searchToken)return
@@ -747,7 +756,7 @@ function gamePlatforms(g){
  const logos=names.split(' · ').map(name=>platformMarks.get(name)||esc(name)).join('')
  return `<span class="systems"><span class="sub sr">${esc(names)}</span><span aria-hidden="true">${logos}</span></span>`
 }
-const mcPlatforms={ПК:'pc',PS1:'playstation',PS4:'playstation-4',PS5:'playstation-5',
+const mcPlatforms={ПК:'pc',PS1:'playstation',PS2:'playstation-2',PS3:'playstation-3',PS4:'playstation-4',PS5:'playstation-5',
  'Xbox One':'xbox-one','Xbox 360':'xbox-360','Xbox Series X':'xbox-series-x',Switch:'nintendo-switch','Wii U':'wii-u'}
 function scoreLink(g,loading=false){
  const platform=g.scorePlatform||'ПК'
@@ -793,6 +802,13 @@ function details(g){
  popup('game',g.name,heading=>description(g,heading)+`<div id="rating">${rating()}</div>`+related(g))
  refreshRelated()
  fetchScore(g)
+ if(!offlineFile&&psId(g.id)&&!g.coverId&&!g.description)fetchPlayStationDescription(g)
+}
+async function fetchPlayStationDescription(g){
+ const info=await playStationDescription(g.id,AbortSignal.timeout(6000)).catch(()=>null)
+ if(!info||modalState!=='game'||dialogGame!==g||g.description)return
+ g.description=info
+ $('.aboutGame').insertAdjacentHTML('afterend',gameText(g))
 }
 function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return

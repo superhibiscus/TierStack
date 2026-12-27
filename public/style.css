@@ -383,6 +383,8 @@ summary svg{transition:transform .18s}
 .art span,.art img{position:absolute;inset:0;width:100%;height:100%;display:grid;align-items:center;font-size:.78rem;text-align:center;font-weight:590;overflow-wrap:anywhere;object-fit:cover}
 .art span{padding:5px}
 .art img{background:#141415}
+.art .artBackdrop{color:transparent;background:center/cover;filter:brightness(.5) blur(7px);transform:scale(1.2)}
+.art .artBackdrop+img{object-fit:contain;background:none}
 .panel{
  padding:20px;border-radius:24px;border-color:var(--rim);
  background:linear-gradient(155deg,var(--shine),transparent 42%),var(--pane);
