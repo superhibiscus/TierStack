@@ -686,15 +686,32 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 
 /* Game details */
 .gameDialog{
- --gutter:32px;--paper:#121215;--hero:236px;
+ --gutter:32px;--paper:#121215;--hero:236px;--limit:calc(100svh - 38px);
  width:min(704px,calc(100% - 24px));max-height:none;overflow:visible;
  background:linear-gradient(var(--paper) var(--hero),transparent 90%),color-mix(in srgb,var(--paper) 94%,transparent);
  box-shadow:0 28px 98px #0006,0 6px 24px #0002,inset 0 1px var(--shine)
 }
 [data-theme=light] .gameDialog{--paper:#fafafa;box-shadow:0 28px 98px #18192530,0 6px 24px #1112}
+.gameFrame{overflow:hidden;overflow:clip;border-radius:inherit}
 .gameDialog .dialogBody{
- max-height:calc(100svh - 38px);overflow:hidden auto;overscroll-behavior:contain;scroll-padding-top:76px;
+ max-height:var(--limit);overflow:hidden auto;overscroll-behavior:contain;scroll-padding-top:76px;
  border-radius:inherit;padding:0 var(--gutter) 18px;touch-action:pan-y pinch-zoom
+}
+.gameRail{display:none}
+@media(forced-colors:none){
+ .gameDialog .withGameRail{scrollbar-width:none}
+ .gameDialog .withGameRail::-webkit-scrollbar{display:none}
+ .gameRail{
+  display:block;position:absolute;top:var(--hero);right:0;bottom:calc(22px - var(--limit));
+  width:16px;touch-action:none;user-select:none;cursor:pointer
+ }
+ .gameRail>div{display:grid;justify-items:center;cursor:grab}
+ .gameRail>div::before{
+  content:'';width:4px;border-radius:4px;background:var(--scroll-thumb);
+  transition:background-color .15s,transform .15s
+ }
+ .gameRail:hover>div::before,.gameRail:active>div::before{background:var(--scroll-hover);transform:scaleX(1.3)}
+ .gameRail:active,.gameRail:active>div{cursor:grabbing}
 }
 /* Keep navigation in the native dialog's top layer, outside the scrolling content. */
 .gameNav{position:absolute;inset:0;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
@@ -718,8 +735,8 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .gameNav .gameArrow:not(:disabled):hover{background-color:var(--paper);transform:scale(1.07)}
  .gameNav .gameArrow:active:not(:disabled){transform:scale(.97)}
 }
-.gameNav:not([hidden])+.dialogBody .aboutGame{padding-top:72px}
-.gameNav:not([hidden])+.dialogBody .gameBar span{padding-left:calc(var(--gutter) + 145px)}
+.gameNav:not([hidden])+.gameFrame .aboutGame{padding-top:72px}
+.gameNav:not([hidden])+.gameFrame .gameBar span{padding-left:calc(var(--gutter) + 145px)}
 .gameBar{position:sticky;top:0;height:0;margin-inline:calc(-1 * var(--gutter));z-index:2}
 .gameBar span{
  display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:76px;font-weight:600;
@@ -851,17 +868,17 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .gameNav .gameArrow:focus-visible{outline-offset:-4px;outline-color:white}
  .gameNav .gamePosition{flex:1;padding:0}
  .gamePosition svg{display:none}
- .gameNav:not([hidden])+.dialogBody .gameBar span{padding-left:calc(var(--gutter) + 190px)}
+ .gameNav:not([hidden])+.gameFrame .gameBar span{padding-left:calc(var(--gutter) + 190px)}
 }
 @media(max-width:620px){
- .gameDialog{--gutter:21px;--hero:232px;border-radius:25px}
+ .gameDialog{--gutter:21px;--hero:232px;--limit:calc(100svh - 24px);border-radius:25px}
  .gameDialog #dismiss{top:12px;right:12px}
  .gameNav{top:12px;left:12px}
- .gameNav:not([hidden])+.dialogBody .gameBar span{color:transparent;padding:0}
+ .gameNav:not([hidden])+.gameFrame .gameBar span{color:transparent;padding:0}
  .gameBar span{line-height:68px}
- .gameDialog .dialogBody{max-height:calc(100svh - 24px);scroll-padding-top:68px;padding-bottom:10px}
+ .gameDialog .dialogBody{scroll-padding-top:68px;padding-bottom:10px}
  .gameDialog #modalTitle{max-width:95%;font-size:clamp(1.7rem,7.5vw,2.1rem)}
- .aboutGame,.gameNav:not([hidden])+.dialogBody .aboutGame:has(.gameBanner){padding-top:96px;padding-bottom:7px}
+ .aboutGame,.gameNav:not([hidden])+.gameFrame .aboutGame:has(.gameBanner){padding-top:96px;padding-bottom:7px}
  .gameBanner{left:0;object-position:clamp(0%,2 * var(--subject) - 72%,100%) 0;mask-image:none;height:194px}
  .aboutGame:after{background:linear-gradient(to bottom,transparent 20px,var(--paper) 181px),linear-gradient(56deg,var(--paper) 10%,transparent 79%)}
  .gameSources{gap:4px 12px;margin-top:8px}
@@ -880,7 +897,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .aboutGame:has(.art img) .release{min-height:34px;margin-right:44px}
  .aboutGame:has(.art img) #modalTitle{font-size:1.46rem;max-width:none;min-height:78px;text-wrap:pretty}
  .aboutGame .art{width:82px;left:var(--gutter);top:22px;border-radius:10px}
- .gameNav:not([hidden])+.dialogBody .aboutGame .art{top:72px}
+ .gameNav:not([hidden])+.gameFrame .aboutGame .art{top:72px}
  .aboutGame:has(.art img) .gameSources{margin-left:-98px;margin-top:12px}
  .gameDialog .desc{font-size:.9rem;line-height:1.52}
  #rating{margin-top:18px;padding-top:7px}

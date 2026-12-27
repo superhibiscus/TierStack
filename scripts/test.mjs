@@ -798,6 +798,37 @@ test('Стрелки и счётчик следуют за текущей игр
  assert.deepEqual(state(),[false,false,true,'2 из 2'])
  `)
 })
+test('Ползунок учитывает высоту карточки и исчезает после перехода к короткой игре',()=>{
+ editorTest(`
+ let measure,scroll,rail,content=900
+ globalThis.ResizeObserver=class{constructor(fn){measure=fn}observe(){}}
+ document.createElement=()=>({
+   style:{},clientHeight:300,setAttribute(){},addEventListener(){},append(child){this.child=child}
+ })
+ const body={
+   classList:{add(){}},clientHeight:600,scrollTop:0,
+   get scrollHeight(){return rail.hidden?content:Math.max(content,780)},
+   querySelector(){return {append(el){rail=el}}},
+   addEventListener(event,fn){if(event==='scroll')scroll=fn}
+ }
+ watchGameScroll(body)
+ measure()
+ assert.equal(rail.hidden,false)
+ body.scrollTop=300
+ scroll()
+ const travel=rail.clientHeight-parseFloat(rail.child.style.height)
+ assert.ok(travel>0)
+ assert.equal(rail.child.style.transform,'translateY('+travel+'px)')
+ body.scrollTop=0
+ content=body.clientHeight
+ measure()
+ assert.equal(rail.hidden,true)
+ content+=1
+ measure()
+ assert.equal(rail.hidden,false)
+ assert.equal(rail.child.style.transform,'translateY(0px)')
+ `)
+})
 test('Свайп листает в обе стороны и игнорирует короткие и вертикальные движения',()=>{
  editorTest(`
  assert.equal(swipeStep(-90,10),1)

@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const esc=escapeHTML,editor=$('#editor'),modal=$('#modal'),home=$('#home')
 let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,dialogGame,modalState=''
-let modalOpener,queryRequest,metadataRequest,remainingResults=[],removedGame,rankChanged=false
+let modalOpener,gameScrollObserver,queryRequest,metadataRequest,remainingResults=[],removedGame,rankChanged=false
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
 const onlineStores=!offlineFile&&location.protocol==='https:'
@@ -131,6 +131,8 @@ function reveal(target){
 }
 const modalHeading=title=>`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
 function popup(kind,title,html){
+ gameScrollObserver?.disconnect()
+ gameScrollObserver=null
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
  modal.className=({game:'gameDialog',stats:'statsDialog',captions:'captionsDialog'})[kind]||''
@@ -138,14 +140,16 @@ function popup(kind,title,html){
  const content=typeof html==='function'?html(heading):heading+html
  const close=circle('close','close','Закрыть','id="dismiss"')
  const controls=kind==='game'?`<div class="gameBar"><span aria-hidden="true">${esc(title)}</span>${close}</div>`:close
- const navigation=kind==='game'?gameNavigation():''
- modal.innerHTML=`${navigation}<div class="dialogBody">${controls}${content}</div>`
+ const body=`<div class="dialogBody">${controls}${content}</div>`
+ modal.innerHTML=kind==='game'?`${gameNavigation()}<div class="gameFrame">${body}</div>`:body
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
  $('#modalTitle').focus({preventScroll:true})
 }
 function closeModal(){
  if(!modal.open)return
+ gameScrollObserver?.disconnect()
+ gameScrollObserver=null
  if(modalState==='captions')finishCaptionEdit()
  const game=modalState==='game'&&dialogGame
  const target=game?locate(game.id)||$('[data-action=manage]'):modalOpener
@@ -912,9 +916,6 @@ function refreshRelated(){
  }
  updateRows()
 }
-modal.addEventListener('scroll',({target})=>{
- if(modalState==='game'&&target.matches('.dialogBody'))modal.classList.toggle('scrolled',target.scrollTop>102)
-},true)
 modal.addEventListener('toggle',({target})=>{
  if(target.open&&target.matches('.related details')){
    target.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'})
@@ -989,19 +990,21 @@ function details(g,direction=0){
  if(!direction){
    popup('game',g.name,heading=>`<div class="gameContent">${content(heading)}</div>`)
    updateGameNav(shelf)
+   gameScrollObserver=watchGameScroll(modal.querySelector('.dialogBody'))
  }else{
    // Keep the dialog, close button and arrows mounted while replacing this game's contents.
-   const body=modal.querySelector('.dialogBody'),sheet=modal.querySelector('.gameContent')
-   const previousHeight=body.offsetHeight
-   for(const node of [body,sheet])for(const animation of node.getAnimations())animation.cancel()
+   const frame=modal.querySelector('.gameFrame'),body=frame.querySelector('.dialogBody'),sheet=body.querySelector('.gameContent')
+   const previousHeight=getComputedStyle(frame).height
+   for(const node of [frame,sheet])for(const animation of node.getAnimations())animation.cancel()
    sheet.innerHTML=content(modalHeading(g.name))
    $('.gameBar span').textContent=g.name
    body.scrollTop=0
    modal.classList.remove('scrolled')
    updateGameNav(shelf)
    if(!document.activeElement.matches('.gameArrow:not([hidden]),#dismiss'))$('#modalTitle').focus({preventScroll:true})
-   const height=body.offsetHeight
-   if(height!==previousHeight)animate(body,[{height:previousHeight+'px'},{height:height+'px'}],220)
+   // Clip the transition outside the scrollport so its width and scroll range stay final.
+   const height=getComputedStyle(frame).height
+   if(height!==previousHeight)animate(frame,[{height:previousHeight},{height}],220)
    animate(sheet,[{opacity:.23,transform:`translateX(${direction*24}px)`},{opacity:1,transform:'none'}],220)
  }
  refreshRelated()

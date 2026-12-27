@@ -176,6 +176,58 @@ window.addEventListener('resize',()=>finish(true))
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finish(true)})
 editor.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()})
 
+// The game banner spans the full width. Keep native scrolling and put its handle
+// in the sticky layer below the artwork, out of the sliding game content.
+function watchGameScroll(body){
+ const rail=document.createElement('div'),thumb=document.createElement('div')
+ rail.className='gameRail'
+ rail.hidden=true
+ rail.setAttribute('aria-hidden','true')
+ rail.append(thumb)
+ body.querySelector('.gameBar').append(rail)
+ let range=0,travel=0,grab=0
+ function update(){
+   modal.classList.toggle('scrolled',body.scrollTop>102)
+   if(!travel)return
+   const progress=Math.max(0,Math.min(1,body.scrollTop/range))
+   thumb.style.transform='translateY('+progress*travel+'px)'
+ }
+ body.addEventListener('scroll',update,{passive:true})
+ if(typeof ResizeObserver==='undefined')return
+ function measure(){
+   // The previous handle can extend past a shorter card. Exclude it from scrollHeight.
+   rail.hidden=true
+   const height=body.clientHeight,content=body.scrollHeight
+   range=content-height
+   if(range<=0){travel=0;update();return}
+   rail.hidden=false
+   const length=rail.clientHeight
+   const size=Math.min(96,length*.6,Math.max(32,length*height/content))
+   travel=length-size
+   thumb.style.height=size+'px'
+   update()
+ }
+ function seek(e){
+   if(!travel)return
+   body.scrollTop=(e.clientY-rail.getBoundingClientRect().top-grab)*range/travel
+ }
+ // Keep a fast handle drag from starting a fling that swallows the next tap.
+ rail.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
+ rail.addEventListener('pointerdown',e=>{
+   if(e.button!==0||!e.isPrimary)return
+   if(e.pointerType==='mouse')e.preventDefault()
+   rail.setPointerCapture(e.pointerId)
+   grab=e.target===thumb?e.clientY-thumb.getBoundingClientRect().top:thumb.offsetHeight/2
+   seek(e)
+ })
+ rail.addEventListener('pointermove',e=>{if(rail.hasPointerCapture(e.pointerId))seek(e)})
+ const observer=new ResizeObserver(measure)
+ observer.observe(body)
+ observer.observe(body.querySelector('.gameContent'))
+ body.classList.add('withGameRail')
+ return observer
+}
+
 // Keep native vertical scrolling, pinch zoom and interactions with the rating controls.
 let gameSwipe
 function swipeStep(dx,dy){
