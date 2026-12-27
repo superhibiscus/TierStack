@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync as file} from 'node:fs'
+import {readFileSync as file,readdirSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {createHash} from 'node:crypto'
 import {deflateSync} from 'node:zlib'
@@ -18,7 +18,7 @@ function client(compress=true,globals={}){
  globalThis.returnValue={rankCaption,searchPlayStation,playStationDescription,psProducts,bannerURL,steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
  `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,AbortSignal,setTimeout,clearTimeout,...globals})
 }
-test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
+test('Русский и английский поиск, отдельные релизы и сохранение игр из каталога',()=>{
  const c=client()
  for(const query of ['РЕЗИДЕНТ ИВИЛ 4','resident evil 4']){
   const games=c.localSearch(query)
@@ -30,7 +30,15 @@ test('Русский и английский поиск, отдельные ре
  assert.ok(c.allGames.length>1800)
  assert.ok(c.localSearch('Warframe').some(g=>g.id==='230410'))
  for(const g of c.allGames)assert.equal(c.cleanBoard({mode:'points',title:'Игры',items:[{id:g.id,rank:'1'}]}).items[0].id,g.id)
- for(const x of c.catalog)assert.equal(file('public/covers/'+x.id+'.webp').subarray(8,12).toString(),'WEBP')
+})
+test('У каждой обложки и каждого баннера есть игра в каталоге, все файлы на месте',()=>{
+ const {catalog,coverURL,bannerURL}=client()
+ for(const [dir,resolve] of [['covers',coverURL],['banners',bannerURL]]){
+   const expected=catalog.map(resolve).filter(Boolean).sort()
+   const files=readdirSync('public/'+dir).filter(f=>f.endsWith('.webp')).map(f=>dir+'/'+f).sort()
+   assert.deepEqual(files,Array.from(expected))
+   for(const path of files)assert.equal(file('public/'+path).subarray(8,12).toString(),'WEBP',path)
+ }
 })
 function weeklyGame(rank,appid,tags=[19,1742],modes=[2],extra={}){
  return {rank,appid,item:{id:appid,item_type:0,type:0,success:1,tagids:tags,categories:{supported_player_categoryids:modes},...extra}}
@@ -593,11 +601,9 @@ test('На полках только обложка, в лотке назван�
  assert.match(card({id:'uabcdefghijk',rank:'A',name:'Без обложки'}),/Без обложки<\/span>/)
  `)
 })
-test('Баннеры игр доступны локально, в том числе для старой карточки Xbox',()=>{
+test('Фокус баннеров и выбор изображения для старой карточки Xbox',()=>{
  const games=client().catalog
- for(const game of games.filter(g=>/^\d+$/.test(g.id))){
-   const bytes=file('public/banners/'+game.id+'.webp')
-   assert.equal(bytes.subarray(8,12).toString(),'WEBP')
+ for(const game of games){
    if(game.bannerFocus!=null)assert.ok(game.bannerFocus>0&&game.bannerFocus<=100)
  }
  editorTest(`
@@ -784,7 +790,7 @@ test('Стрелки и счётчик следуют за текущей игр
  const items=catalog.slice(0,3).map(g=>({id:g.id,rank:'8'}))
  const state=()=>{
    updateGameNav(shelfPosition(items,dialogGame.id))
-   return [nav.hidden,prev.hidden,next.hidden,counter.textContent]
+   return [nav.hidden,prev.disabled,next.disabled,counter.textContent]
  }
  assert.deepEqual(state(),[false,true,false,'1 из 3'])
  assert.ok(name.textContent.includes(dialogGame.name))

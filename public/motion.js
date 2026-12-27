@@ -188,6 +188,7 @@ function watchGameScroll(body){
  let range=0,travel=0,grab=0
  function update(){
    modal.classList.toggle('scrolled',body.scrollTop>102)
+   modal.classList.toggle('moreBelow',range-body.scrollTop>1)
    if(!travel)return
    const progress=Math.max(0,Math.min(1,body.scrollTop/range))
    thumb.style.transform='translateY('+progress*travel+'px)'

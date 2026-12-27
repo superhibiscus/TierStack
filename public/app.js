@@ -60,7 +60,6 @@ const paths={
  copy:'M5 16H3V3h13v2M8 8h13v13H8z',
  pen:'m14 5 5 5m-16 11 5-1L21 7a2 2 0 0 0-4-4L4 16z',
  download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
- bookmark:'M6 3h12v18l-6-4-6 4z',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
  upload:'M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4',
  settings:'M9.6 3.4a1.6 1.6 0 0 1 1.5-1.2h1.8a1.6 1.6 0 0 1 1.5 1.2l.4 1.3 2 1.2 1.4-.3a1.6 1.6 0 0 1 1.8.8L21 8a1.6 1.6 0 0 1-.2 1.9l-1 1v2.2l1 1a1.6 1.6 0 0 1 .2 1.9l-1 1.6a1.6 1.6 0 0 1-1.8.8l-1.4-.3-2 1.2-.4 1.3a1.6 1.6 0 0 1-1.5 1.2h-1.8a1.6 1.6 0 0 1-1.5-1.2l-.4-1.3-2-1.2-1.4.3a1.6 1.6 0 0 1-1.8-.8L3 16a1.6 1.6 0 0 1 .2-1.9l1-1v-2.2l-1-1A1.6 1.6 0 0 1 3 8l1-1.6a1.6 1.6 0 0 1 1.8-.8l1.4.3 2-1.2.4-1.3ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z'
@@ -141,7 +140,7 @@ function popup(kind,title,html){
  const close=circle('close','close','Закрыть','id="dismiss"')
  const controls=kind==='game'?`<div class="gameBar"><span aria-hidden="true">${esc(title)}</span>${close}</div>`:close
  const body=`<div class="dialogBody">${controls}${content}</div>`
- modal.innerHTML=kind==='game'?`${gameNavigation()}<div class="gameFrame">${body}</div>`:body
+ modal.innerHTML=kind==='game'?gameNavigation()+body:body
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
  $('#modalTitle').focus({preventScroll:true})
@@ -830,8 +829,8 @@ function gameNavigation(){
 function updateGameNav({peers,position}){
  const nav=modal.querySelector('.gameNav')
  nav.hidden=peers.length<2
- nav.querySelector('[data-action=prevGame]').hidden=position<=0
- nav.querySelector('[data-action=nextGame]').hidden=position>=peers.length-1
+ nav.querySelector('[data-action=prevGame]').disabled=position<=0
+ nav.querySelector('[data-action=nextGame]').disabled=position>=peers.length-1
  nav.querySelector('.gamePosition span').textContent=`${position+1} из ${peers.length}`
  nav.querySelector('.gamePosition .sr').textContent=' · '+dialogGame.name
 }
@@ -969,7 +968,7 @@ async function fetchScore(game){
 }
 function description(g,heading){
  const banner=bannerURL(g),date=g.date||g.year
- const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??54}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
+ const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??50}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
  const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
  return `<header class="aboutGame">
   ${image}
@@ -993,18 +992,14 @@ function details(g,direction=0){
    gameScrollObserver=watchGameScroll(modal.querySelector('.dialogBody'))
  }else{
    // Keep the dialog, close button and arrows mounted while replacing this game's contents.
-   const frame=modal.querySelector('.gameFrame'),body=frame.querySelector('.dialogBody'),sheet=body.querySelector('.gameContent')
-   const previousHeight=getComputedStyle(frame).height
-   for(const node of [frame,sheet])for(const animation of node.getAnimations())animation.cancel()
+   const body=modal.querySelector('.dialogBody'),sheet=body.querySelector('.gameContent')
+   for(const animation of sheet.getAnimations())animation.cancel()
    sheet.innerHTML=content(modalHeading(g.name))
    $('.gameBar span').textContent=g.name
    body.scrollTop=0
    modal.classList.remove('scrolled')
    updateGameNav(shelf)
-   if(!document.activeElement.matches('.gameArrow:not([hidden]),#dismiss'))$('#modalTitle').focus({preventScroll:true})
-   // Clip the transition outside the scrollport so its width and scroll range stay final.
-   const height=getComputedStyle(frame).height
-   if(height!==previousHeight)animate(frame,[{height:previousHeight},{height}],220)
+   if(!document.activeElement.matches('.gameArrow:enabled,#dismiss'))$('#modalTitle').focus({preventScroll:true})
    animate(sheet,[{opacity:.23,transform:`translateX(${direction*24}px)`},{opacity:1,transform:'none'}],220)
  }
  refreshRelated()
