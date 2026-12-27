@@ -1,6 +1,4 @@
 'use strict';
-const allGames=[...catalog,...steamCatalog]
-const byId=new Map(allGames.map(g=>[g.id,g]))
 // Specific gameplay tags outrank broad labels such as Action, Adventure and Casual.
 // Steam returns the community tags in descending order of relevance.
 const genreTags={
@@ -35,7 +33,6 @@ function steamGenre(tags=[]){
  return broadTags[top[broad]]||''
 }
 
-const genres=[...new Set([...allGames.map(g=>g.genre),...Object.keys(genreTags),...Object.values(broadTags)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'))
 const remote=new Map()
 const escapeHTML=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const base64url=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
@@ -81,18 +78,26 @@ const platforms=g=>Object.entries({s:'Steam',m:'Microsoft Store',c:'ПК',p:'Pla
 const norm=v=>(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
 const roman={II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10}
 const decimalTitle=s=>s.replace(/\b(?:II|III|IV|V|VI|VII|VIII|IX|X)\b/g,n=>roman[n])
-const names=allGames.map(g=>[...new Set([g.name,decimalTitle(g.name),...(g.alias||'').split(',')].map(norm).filter(Boolean))])
 // Prefer verified store IDs. Only infer a match for a unique title AND release year.
 const msProducts=new Map()
 const releases=new Map()
+const storeAliases=new Map()
 const releaseKey=g=>norm(g.name)+'|'+g.year
-for(const g of allGames){
-  for(const id of g.msIds||[])msProducts.set('x'+id,g)
-  if(!g.year)continue
-  const key=releaseKey(g)
-  releases.set(key,releases.has(key)?null:g)
+let allGames,byId,genres,names
+function initCatalog(){
+  allGames=[...catalog,...steamCatalog]
+  byId=new Map(allGames.map(g=>[g.id,g]))
+  genres=[...new Set([...allGames.map(g=>g.genre),...Object.keys(genreTags),...Object.values(broadTags)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'))
+  names=allGames.map(g=>[...new Set([g.name,decimalTitle(g.name),...(g.alias||'').split(',')].map(norm).filter(Boolean))])
+  for(const g of allGames){
+    for(const id of g.msIds||[])msProducts.set('x'+id,g)
+    if(!g.year)continue
+    const key=releaseKey(g)
+    releases.set(key,releases.has(key)?null:g)
+  }
 }
 function storeMatch(g){
+  if(storeAliases.has(g.id))return storeAliases.get(g.id)
   if(psId(g.id)){
     const known=byId.get(psProducts.get(g.id.slice(8,17)))
     return known||(g.year&&releases.get(releaseKey(g)))||undefined
@@ -115,18 +120,33 @@ function entry(i){
 // Microsoft sometimes returns DLC, upgrades and multi-game packs as standalone games.
 const storeExtras=new Set(['x9NFP1HC2JXX2','x9MZQ9BGNL7VK','x9N5XVTVJNLHF','x9PKHJP2TSCL2',
   'x9P992069XX42','x9NZV3LLJ1L6V','x9P63B4F2TMNN','x9N8XBS765NT6'])
-function mergeStoreResults(local,found){
+function mergeStoreResults(local,found,upgrade){
   const seen=new Set(local.map(g=>g.id)),titles=new Set(local.filter(g=>g.year).map(releaseKey)),extras=[]
   const steam=new Map()
   for(const game of new Set([...local,...found])){
     if(!game.year||!game.platforms?.includes('s'))continue
     const key=releaseKey(game)
-    steam.set(key,steam.has(key)?null:game)
+    if(!steam.has(key)||steam.get(key)?.id!==game.id)steam.set(key,steam.has(key)?null:game)
+  }
+  // A console result may already be visible or even on the board when Steam arrives.
+  // Promote the row in place, keeping saved console IDs and their ranks intact.
+  for(const [index,previous] of local.entries()){
+    if(!previous.year||byId.has(previous.id))continue
+    const game=steam.get(releaseKey(previous))
+    if(!game||game.id===previous.id||seen.has(game.id))continue
+    for(const platform of previous.platforms||'')if(!game.platforms.includes(platform))game.platforms+=platform
+    storeAliases.set(previous.id,game)
+    local[index]=game
+    seen.add(game.id)
+    upgrade?.(previous,game)
   }
   for(const item of found){
     if(storeExtras.has(item.id))continue
     const game=storeMatch(item)||(!item.platforms?.includes('s')&&steam.get(releaseKey(item)))||item
-    if(game!==item&&item.platforms&&!game.platforms.includes(item.platforms))game.platforms+=item.platforms
+    if(game!==item){
+      for(const platform of item.platforms||'')if(!game.platforms.includes(platform))game.platforms+=platform
+      if(!byId.has(game.id))storeAliases.set(item.id,game)
+    }
     const key=releaseKey(game)
     if(seen.has(game.id)||titles.has(key))continue
     seen.add(game.id)
@@ -477,11 +497,11 @@ async function playStationDescription(id,signal){
 async function discover(q,signal,steamEnabled,onResults){
   const requests=[searchPlayStation(q,signal),searchMicrosoft(q,signal)]
   if(steamEnabled)requests.unshift(searchSteam(q,signal))
-  const all=Promise.allSettled(requests)
-  if(onResults){
-    for(const request of requests.slice(0,-1))await request.then(onResults,()=>{})
-  }
-  const results=await all
+  const results=await Promise.allSettled(requests.map(async request=>{
+    const games=await request
+    if(!signal?.aborted&&games.length)onResults?.(games)
+    return games
+  }))
   if(results.every(r=>r.status==='rejected'))throw Error('Поиск недоступен')
   return results.flatMap(r=>r.value||[])
 }

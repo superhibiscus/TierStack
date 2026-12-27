@@ -80,8 +80,8 @@ function genreBreakdown(data){
    <button class="moreGenres" data-action="genres" aria-expanded="false" aria-controls="moreGenres">
     <span>Все жанры · ${rows.length}</span><span>Свернуть</span>${icon('down',16)}
    </button>`:''
- return `${rows.slice(0,limit).join('')}${more}
-   <p class="statsNote">${data.average!==null?'Доли жанров и средний балл рассчитаны':'Доли жанров рассчитаны'} по пройденным играм.</p>`
+ return `<p class="statsBase">${data.average!==null?'Доли и средний балл':'Доли жанров'} · пройдено ${count(data.finished)}</p>
+   ${rows.slice(0,limit).join('')}${more}`
 }
 function progressBreakdown(data){
  const rows=[
@@ -91,7 +91,7 @@ function progressBreakdown(data){
   ['Оценено до финала',data.unfinished,'var(--slice3)'],
   ['Без оценки',data.unrated,'var(--others)']
  ].filter(([,n])=>n)
- return `<div class="progressTrack" aria-hidden="true">
+ return `<p class="statsBase">Весь список · ${count(data.total)}</p><div class="progressTrack" aria-hidden="true">
     ${rows.map(([,n,color])=>`<i style="flex:${n};background:${color}"></i>`).join('')}
   </div>
   <ul class="progressRows">${rows.map(([label,n,color])=>`<li>

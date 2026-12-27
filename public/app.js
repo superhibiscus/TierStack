@@ -2,11 +2,23 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const esc=escapeHTML,editor=$('#editor'),modal=$('#modal'),home=$('#home')
 let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,toastTimer,dialogGame,modalState=''
-let modalOpener,queryRequest,metadataRequest,remainingResults=[]
+let modalOpener,queryRequest,metadataRequest,remainingResults=[],removedGame,rankChanged=false
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
 const onlineStores=!offlineFile&&location.protocol==='https:'
-const steam=steamFeed()
+let steam
+// Only the editor and saved boards need the two game indexes.
+const catalogReady=new Promise(resolve=>{
+ document.addEventListener('DOMContentLoaded',()=>{
+   try{
+     initCatalog()
+     steam=steamFeed()
+     resolve(true)
+   }catch{
+     resolve(false)
+   }
+ },{once:true})
+})
 let chartTimer,shownChart
 const statusMeta={
  playing:{label:'Прохожу',color:'#bba4ff'},
@@ -57,10 +69,32 @@ function updateTheme(change=false){
  $('#theme').setAttribute('aria-label','Включить '+(isLight()?'тёмную':'светлую')+' тему')
  $('meta[name=theme-color]').content=isLight()?'#ffffff':'#000000'
 }
-function toast(text){
+function hideToast(){
+ clearTimeout(toastTimer)
  const t=$('#toast')
- t.textContent=text;t.classList.add('visible')
- clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('visible'),2700)
+ t.classList.remove('visible')
+ t.inert=true
+}
+function toast(text,action=''){
+ const t=$('#toast')
+ t.innerHTML=`<span>${esc(text)}</span>${action}`
+ t.inert=false
+ t.classList.add('visible')
+ clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>{
+   if(!t.matches(':focus-within,:hover'))hideToast()
+ },action?9000:2700)
+}
+for(const event of ['focusout','pointerleave'])$('#toast').addEventListener(event,()=>{
+ if(!$('#toast').matches('.visible'))return
+ clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>{if(!$('#toast').matches(':focus-within,:hover'))hideToast()},3000)
+})
+function reveal(target){
+ if(!target)return
+ hideToast()
+ target.focus({preventScroll:true})
+ target.scrollIntoView({block:target.matches('.shelves')?'start':'center',behavior:reduced.matches?'instant':'smooth'})
 }
 function popup(kind,title,html){
  if(!modal.open)modalOpener=document.activeElement
@@ -77,17 +111,24 @@ function popup(kind,title,html){
 }
 function closeModal(){
  if(!modal.open)return
+ if(modalState==='captions')finishCaptionEdit()
  const game=modalState==='game'&&dialogGame
- const target=game?editor.querySelector(`.card[data-id="${game.id}"]`)||$('#gameSearch'):modalOpener
+ const target=game?locate(game.id)||$('[data-action=manage]'):modalOpener
  modal.close();modalState='';dialogGame=null;modalOpener=null
  if(target?.isConnected){
    target.focus({preventScroll:true})
    if(target.matches(':focus-visible')&&game)target.scrollIntoView({block:'nearest'})
  }
+ if(game&&rankChanged&&phone.matches){
+   const item=board.items.find(i=>i.id===game.id)
+   if(item)toast(game.name+' → '+(item.rank?shelfTitle(item.rank):'Без оценки'),btn('reveal','Показать','','',attr(game.id)))
+ }
+ rankChanged=false
 }
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()})
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal()})
 function altButton(){
+ if(!byId)return
  const latest=savedBoards()[0]
  $('#alt').outerHTML=latest?btn('open','Продолжить','folder','glass',attr(latest.id)+' id="alt" title="'+esc(latest.title)+'"'):btn('tutorial','Как это работает','help','glass','id="alt"')
 }
@@ -174,6 +215,8 @@ function fallback(text='Список недоступен'){
 async function route(){
  const token=++routeToken
  closeModal()
+ hideToast()
+ removedGame=null
  clearTimeout(chartTimer);clearTimeout(searchTimer);queryRequest?.abort();metadataRequest?.abort();searchToken++
  const old=board
  const id=location.hash.slice(2)
@@ -184,6 +227,11 @@ async function route(){
  window.scrollTo(0,0)
  if(!id){editor.replaceChildren?.();altButton();if(old)home.focus({preventScroll:true});return}
  editor.innerHTML='<div class="empty">Загружаем тир-лист…</div>'
+ if(!steam&&!(await catalogReady)){
+   if(token===routeToken)catalogError()
+   return
+ }
+ if(token!==routeToken)return
  if(!location.hash.startsWith('#/'))return fallback()
  try{
    const next=id.startsWith('s1.')?await readLink(id):loadBoard(id)
@@ -212,13 +260,14 @@ function renderEditor(){
   <div class="documentName"><h1>${readOnly?title:editTitle}</h1><div class="status" role="status" aria-atomic="true"></div></div>
   <div class="tools">${readOnly?originalAction()+download:fileTools+(offlineFile?'':shareButton)+circle('manage','settings','Настройки тир-листа')}</div>
   </div>
+  ${readOnly?'':btn('toSearch','К поиску игр','','skip')}
   <div class="workspace ${readOnly?'readonly':''}">
-    <section class="shelves" aria-label="Полки"></section>
+    <section class="shelves" tabindex="-1" aria-label="Полки"></section>
     ${readOnly?'':`<aside aria-label="Каталог игр и статистика">
      <div class="panel catalogPanel">
       <div class="lookup">
-       <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${circle('help','help','Как это работает')}</div>
-       <div class="search">${icon('search',21)}<input id="gameSearch" type="search" autocomplete="off" placeholder="Название игры" aria-controls="results" maxlength="100">
+       <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${btn('toShelves','К полкам','down','toShelves')}${circle('help','help','Как это работает')}</div>
+       <div class="search">${icon('search',21)}<input id="gameSearch" type="search" autocomplete="off" placeholder="Название игры" aria-keyshortcuts="/" aria-controls="results" maxlength="100">
        ${btn('collapse','Готово','','inline','id="collapse" hidden')}</div>
        <div id="results"></div>
        <div id="searchMessage" class="sr" role="status" aria-atomic="true"></div>
@@ -461,8 +510,11 @@ function updateRows(){
 function gameMeta(g){
  return [g.year,platforms(g)].filter(Boolean).join(' · ')
 }
+function resultContent(g,meta){
+ return `${art(g)}<span class="meta"><b>${esc(g.name)}</b><small>${esc(meta)}</small></span><i class="marker"></i>`
+}
 function resultRow(g,meta){
- return `<button class="result" data-action="add" ${attr(g.id)}>${art(g)}<span class="meta"><b>${esc(g.name)}</b><small>${esc(meta)}</small></span><i class="marker"></i></button>`
+ return `<button class="result" data-action="add" ${attr(g.id)}>${resultContent(g,meta)}</button>`
 }
 function result(g){return resultRow(g,gameMeta(g))}
 function moreResults(){
@@ -564,7 +616,16 @@ function search(){
    const presented=[...local]
    function append(found,finished){
      if(token!==searchToken)return
-     const matches=mergeStoreResults(presented,found)
+     const matches=mergeStoreResults(presented,found,(previous,game)=>{
+       remote.set(game.id,game)
+       const row=box.querySelector(`.result[data-id="${previous.id}"]`)
+       if(row){
+         row.dataset.id=game.id
+         row.innerHTML=resultContent(game,gameMeta(game))
+         delete row.dataset.state
+       }
+       if(board.items.some(item=>item.id===previous.id))drawBoard()
+     })
      for(const g of matches)if(!byId.has(g.id))remote.set(g.id,g)
      presented.push(...matches)
      // Keep focus and scroll position when a second platform arrives.
@@ -576,7 +637,8 @@ function search(){
        }
      }
      const message=$('.remoteState')
-     const exact=matches.filter(g=>(g.platforms?.includes('s')||psId(g.id))&&norm(g.name)===norm(q))
+     const interacting=box.matches(':focus-within')||box.querySelector('.result:hover')
+     const exact=interacting?[]:matches.filter(g=>(g.platforms?.includes('s')||psId(g.id))&&norm(g.name)===norm(q))
      if(exact.length)box.querySelector('.matches').insertAdjacentHTML('afterbegin',exact.map(result).join(''))
      message.insertAdjacentHTML('beforebegin',matches.filter(g=>!exact.includes(g)).map(result).join(''))
      updateRows()
@@ -584,8 +646,8 @@ function search(){
      if(presented.length||finished)status.textContent=presented.length?hint+' · '+count(presented.length):nothing
    }
    try{
-     const found=await discover(q,controller.signal,onlineStores,batch=>append(batch,false))
-     append(found,true)
+     await discover(q,controller.signal,onlineStores,batch=>append(batch,false))
+     append([],true)
    }catch{
      if(token!==searchToken)return
      const text=local.length?'':'Встроенный каталог проверен. Поиск в магазинах недоступен.'
@@ -625,6 +687,10 @@ function add(ids,source){
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
+ if(removedGame&&fresh.some(game=>game.id===catalogId(removedGame.item))){
+   removedGame=null
+   hideToast()
+ }
  board.items.unshift(...fresh.map(game=>savedItem(game)))
  persist(board);drawBoard()
  if(modal.open){
@@ -635,6 +701,32 @@ function add(ids,source){
    $('#searchMessage').textContent=fresh[0].name+' · Без оценки — '+count(board.items.filter(i=>!i.rank).length)
    fly(fresh[0],rect)
  }
+}
+function removeGame(){
+ const index=board.items.findIndex(i=>i.id===dialogGame?.id)
+ if(index<0||board.readonly)return
+ const [item]=board.items.splice(index,1)
+ const name=dialogGame.name
+ removedGame={item,index,next:board.items[index]}
+ persist(board)
+ drawBoard()
+ closeModal()
+ toast('Удалено · '+name,btn('undoRemoval','Вернуть'))
+}
+function undoRemoval(){
+ if(!removedGame||!board||board.readonly)return
+ if(board.items.length>=maxGames)return toast('Освободи место в списке, чтобы вернуть игру')
+ const {item,index,next}=removedGame
+ removedGame=null
+ if(board.items.some(i=>catalogId(i)===catalogId(item)))return
+ if(statusIds.includes(item.rank))toggleShelf(board,item.rank,true)
+ const before=board.items.indexOf(next)
+ board.items.splice(before<0?index:before,0,item)
+ persist(board)
+ drawBoard()
+ closeModal()
+ reveal(locate(item.id))
+ toast('Игра возвращена · '+entry(item).name)
 }
 function move(id,rank,before){
  const old=board.items.find(i=>i.id===id)
@@ -824,6 +916,7 @@ async function fetchPlayStationDescription(g){
 function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return
  move(dialogGame.id,rank)
+ rankChanged=true
  refreshRating(rank?`[data-action=rank][data-rank="${rank}"]`:'[data-action=rank]')
  if(rank)animate($('#rating .on'),[{transform:'scale(.91)'},{transform:'scale(1.05)',offset:.6},{transform:'none'}],210)
  $('#addedNote').textContent=rank?'Игра на полке '+shelfTitle(rank):'Игра возвращена в «Без оценки»'
@@ -891,7 +984,7 @@ async function share(button){
    popup('share',b.statuses?.length?'Положи игру на полку':'Поставь первую оценку',`<p class="sub">По ссылке видны только игры на полках. Перетащи игру или выбери полку в её карточке.</p>${btn('close','К списку','','primary full')}`)
    return
  }
- button.disabled=true
+ button.setAttribute('aria-disabled','true')
  try{
    const url=await boardLink(b)
    if(b!==board)return
@@ -900,7 +993,10 @@ async function share(button){
    ${b.diskError?'<p class="error" role="alert">Оригинал не сохранился. Экспортируй тир-лист, чтобы не потерять изменения.</p>'+backupButton():''}`)
  }catch{
    if(b===board)popup('linkError','Не удалось создать ссылку',`<p class="sub">Попробуй скачать рейтинг как картинку. Чтобы перенести все игры вместе с неоценёнными, экспортируй тир-лист.</p>${btn('export','Скачать PNG','png','primary full')}${backupButton()}`)
- }finally{button.disabled=false}
+ }finally{
+   button.removeAttribute('aria-disabled')
+   if(board===b&&modal.open)modalOpener=button
+ }
 }
 function invalidField(selector,message){
  const input=$(selector)
@@ -910,6 +1006,7 @@ function invalidField(selector,message){
  input.focus()
 }
 modal.addEventListener('input',event=>{
+ if(modalState==='captions'&&event.target.matches('.captionField input'))return queueCaptions()
  if(!event.target.matches('#gameName,#gameYear,#newTitle'))return
  event.target.removeAttribute('aria-invalid')
  $('.error').textContent=''
@@ -951,6 +1048,7 @@ modal.addEventListener('change',({target})=>{
 function manage(){
  const row=(action,ico,label,note)=>btn(action,`<span>${label}<small>${note}</small></span>`,ico,'setting',`aria-label="${label}"`)
  popup('manage','Настройки тир-листа',`${shelfSwitches(board)}<div class="settings">
+   ${removedGame?row('undoRemoval','reset','Вернуть удалённую игру',esc(entry(removedGame.item).name)):''}
    ${row('rename','pen','Изменить название',esc(board.title))}
    ${row('backup','download','Экспортировать тир-лист','Скачать все игры и полки в одном файле')}
    ${row('import','upload','Импортировать тир-лист','Открыть файл как отдельный список')}
@@ -958,22 +1056,50 @@ function manage(){
  ${fileControls()}
  ${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
 }
+let initialCaptions,captionTimer
 function editCaptions(){
  if(!board.showCaptions||board.readonly)return
+ initialCaptions=Object.fromEntries(ranks(board).map(id=>[id,rankCaption(board,id)]))
+ // One history entry keeps Back in the editor even after multiple edits.
+ if(history.state?.captions!==board.id)history.pushState({captions:board.id},'')
  const levels=ranks(board)
  const fields=levels.map((id,i)=>`<label class="captionField" style="--tone:${tone(i,levels.length)}">
   <span>${id}</span>
   <input type="text" data-level="${id}" maxlength="${captionLimit}" aria-label="Подпись к оценке ${id}" placeholder="Без подписи" value="${esc(rankCaption(board,id))}">
  </label>`).join('')
- popup('captions','Подписи к оценкам',`<p class="captionHint">До ${captionLimit} символов. Оставь поле пустым, чтобы скрыть подпись.</p>
+ popup('captions','Подписи к оценкам',`<p class="captionHint">До ${captionLimit} символов. Пустое поле скроет подпись. Изменения сохраняются автоматически.</p>
   <div class="captionFields">${fields}</div>
-  <div class="actions">${btn('resetCaptions','По умолчанию','reset','text')}${btn('saveCaptions','Готово','','primary')}</div>`)
+  <div class="actions">${btn('resetCaptions','По умолчанию','','text')}${btn('undoCaptions','Отменить','','text','disabled aria-label="Отменить изменения подписей"')}${btn('saveCaptions','Готово','','primary')}</div>`)
 }
+function queueCaptions(){
+ const fields=$$('.captionField input')
+ $('[data-action=undoCaptions]').disabled=fields.every(el=>el.value===initialCaptions[el.dataset.level])
+ clearTimeout(captionTimer)
+ captionTimer=setTimeout(flushCaptions,250)
+}
+function flushCaptions(){
+ if(modalState!=='captions'||board.readonly||!captionTimer)return
+ clearTimeout(captionTimer)
+ captionTimer=null
+ const values=Object.fromEntries($$('.captionField input').map(el=>[el.dataset.level,cleanCaption(el.value)]))
+ if(ranks(board).every(id=>values[id]===rankCaption(board,id)))return
+ board.captions=values
+ persist(board)
+}
+function finishCaptionEdit(){
+ flushCaptions()
+ drawBoard()
+ if(history.state?.captions===board.id)history.back()
+}
+window.addEventListener('pagehide',flushCaptions)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushCaptions()})
+window.addEventListener('popstate',event=>{
+ if(modalState==='captions'&&!event.state?.captions)closeModal()
+ else if(board&&event.state?.captions===board.id&&!modal.open)editCaptions()
+})
 function saveCaptions(){
  if(modalState!=='captions'||board.readonly)return
- board.captions=Object.fromEntries($$('.captionField input').map(el=>[el.dataset.level,cleanCaption(el.value)]))
- persist(board)
- drawBoard()
+ finishCaptionEdit()
  manage()
  $('#editCaptions').focus({preventScroll:true})
 }
@@ -1015,12 +1141,32 @@ function start(){
  persist(created)
  openList(created.id)
 }
+function catalogError(){
+ popup('loadError','Каталог не загрузился',`<p class="sub">Проверь соединение и обнови страницу. Сохранённые тир-листы останутся в браузере.</p>${btn('reload','Обновить страницу','reset','primary full')}`)
+}
 async function act(button){
  const {action:a,id,rank}=button.dataset
+ if(!steam&&(a==='create'||a==='lists')){
+   button.setAttribute('aria-disabled','true')
+   if(a==='create')button.textContent='Загружаем игры…'
+   else toast('Загружаем тир-листы…')
+   const ready=await catalogReady
+   button.removeAttribute('aria-disabled')
+   if(!button.isConnected||a==='create'&&(!modal.open||modalState!=='choose'))return
+   if(a==='lists')hideToast()
+   if(!ready)return catalogError()
+ }
  if(board?.readonly&&['add','custom','addCustom','save','share','rename','manage','remove','rank','clearRank','renamed'].includes(a))return
  switch(a){
    case 'close':return closeModal()
+   case 'reload':return location.reload()
    case 'skip':return (home.hidden?editor:home).focus()
+   case 'toSearch':return $('#gameSearch').focus()
+   case 'toShelves':
+     collapseSearch()
+     return reveal($('.shelves'))
+   case 'reveal':return reveal(locate(id))
+   case 'undoRemoval':return undoRemoval()
    case 'earlier':return reorder(-1)
    case 'later':return reorder(1)
    case 'collapse':return collapseSearch()
@@ -1066,8 +1212,7 @@ async function act(button){
    case 'clearRank':return setRank(null)
    case 'selected':return add($$('.family :checked').map(i=>i.value))
    case 'series':return add(series(dialogGame).map(i=>i.id))
-   case 'remove':
-     board.items=board.items.filter(i=>i.id!==dialogGame.id);persist(board);drawBoard();closeModal();return
+   case 'remove':return removeGame()
    case 'rename':return rename()
    case 'renamed':
      if(!$('#newTitle').value.trim())return invalidField('#newTitle','Введи название тир-листа.')
@@ -1076,8 +1221,9 @@ async function act(button){
    case 'manage':return manage()
    case 'captions':return editCaptions()
    case 'resetCaptions':
-     for(const el of $$('.captionField input'))el.value=defaultCaptions[el.dataset.level]
-     return
+   case 'undoCaptions':
+     for(const el of $$('.captionField input'))el.value=(a==='resetCaptions'?defaultCaptions:initialCaptions)[el.dataset.level]
+     return queueCaptions()
    case 'saveCaptions':return saveCaptions()
    case 'disableShelf':
      if(modalState!=='disableShelf'||board.readonly)return
@@ -1108,6 +1254,14 @@ async function act(button){
    }
  }
 }
+document.addEventListener('keydown',event=>{
+ if(!board||board.readonly||modal.open||event.isComposing||event.defaultPrevented||
+    event.target.isContentEditable||event.target.matches('input,textarea,select'))return
+ if(event.key==='/'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+   event.preventDefault()
+   $('#gameSearch').focus()
+ }
+})
 document.addEventListener('click',event=>{
  const button=event.target.closest('button[data-action]')
  if(button&&!button.disabled&&button.getAttribute('aria-disabled')!=='true')act(button).catch(err=>{
@@ -1130,4 +1284,11 @@ $('.my').setAttribute('aria-label','Мои тир-листы')
 let seed=513
 const prng=()=>((seed=seed*16807%2147483647)/2147483647)
 $('.sky').innerHTML=Array.from({length:160},()=>`<b style="left:${prng()*100}%;top:${prng()*95}%;--s:${prng()*1.7+.55}px;opacity:${prng()*.66+.1}"></b>`).join('')
-updateTheme();route()
+updateTheme()
+if(location.hash)route()
+else catalogReady.then(ready=>{if(ready&&!location.hash)altButton()})
+if(typeof earlyClick==='function'){
+ document.removeEventListener('click',earlyClick)
+ if(!location.hash)earlyClick.button?.click()
+ delete earlyClick.button
+}

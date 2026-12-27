@@ -9,12 +9,20 @@
   <script>try {document.documentElement.dataset.theme = localStorage.getItem('ts:theme') || 'dark'} catch {}</script>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
-  <script src="catalog.js" defer></script>
-  <script src="steam.js" defer></script>
+  <script>
+    // Keep the first intent if the page paints before the controls are wired.
+    function earlyClick(event){
+      const button=event.target.closest('button[data-action]')
+      if(button)earlyClick.button=button
+    }
+    document.addEventListener('click',earlyClick)
+  </script>
   <script src="api.js" defer></script>
   <script src="popular.js" defer></script>
-  <script src="stats.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="catalog.js" defer></script>
+  <script src="steam.js" defer></script>
+  <script src="stats.js" defer></script>
   <script src="motion.js" defer></script>
   <script src="export.js" defer></script>
 </head>

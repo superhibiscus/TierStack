@@ -9,6 +9,7 @@ function client(compress=true,globals={}){
  const localStorage=memoryStorage()
  const code=['catalog','steam','api','popular'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  return runInNewContext(code+`
+ initCatalog()
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
  globalThis.returnValue={rankCaption,searchPlayStation,playStationDescription,psProducts,bannerURL,steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
@@ -383,14 +384,14 @@ test('Совместимость JSON v1, уникальные имена и о�
  assert.equal(c.savedBoards().length,2)
 })
 function editorTest(body){
- const stub={classList:{toggle(){},add(){},remove(){}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
+ const stub={focus(){},classList:{toggle(){},add(){},remove(){}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
  const globals={
   document:{querySelector(){return stub},querySelectorAll(){return []},...stub,documentElement:stub,body:stub},window:{...stub,scrollTo(){}},
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
  const code=['catalog','steam','api','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
- runInNewContext(code+'\n'+body,globals)
+ runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
 test('Подписи безопасны в карточке и переносятся по словам при экспорте PNG',()=>{
  editorTest(`
@@ -415,12 +416,14 @@ test('Статистика показывает пять жанров, оста�
  assert.doesNotMatch(blank,/NaN|Infinity|%|moreGenres/)
  b.items=Array.from({length:8},(_,i)=>({id:'u'+String(i).padStart(11,'0'),name:'Игра '+i,genre:genres[i],rank:'9'}))
  const html=genreBreakdown(boardStats(b))
+ assert.match(html,/пройдено 8 игр/)
  const [visible,extra]=html.split('<div id="moreGenres" hidden>')
  assert.equal((visible.match(/<details/g)||[]).length,5)
  assert.equal((extra.match(/<details/g)||[]).length,3)
  assert.match(extra,/Все жанры · 8/)
  b.items.push({id:'620',rank:'playing'},{id:'1091500',rank:null})
  const progress=progressBreakdown(boardStats(b))
+ assert.match(progress,/Весь список · 10 игр/)
  assert.match(progress,/Пройдено.+8 игр.+80%/)
  assert.match(progress,/Прохожу.+1 игра.+10%/)
  assert.match(progress,/Без оценки.+1 игра.+10%/)
@@ -701,9 +704,51 @@ test('Проверка расчётного контраста текста и �
  }
  t.diagnostic('Минимальный контраст текста для '+checks.length+' тестовых сочетаний — '+Math.min(...checks).toFixed(2)+':1')
 })
+test('Отмена удаления возвращает игру, позицию и отметку о прохождении только в исходный список',()=>{
+ editorTest(`
+ board=emptyBoard('points')
+ board.items=[{id:'620',rank:'9'},{id:'uabcdefghijk',name:'Ручная',rank:'9',unfinished:true},{id:'1091500',rank:'9'}]
+ const original=JSON.stringify(board.items)
+ dialogGame=entry(board.items[1])
+ drawBoard=closeModal=toast=reveal=showSync=()=>{}
+ removeGame()
+ assert.equal(loadBoard(board.id).items.length,2)
+ undoRemoval()
+ undoRemoval()
+ assert.equal(JSON.stringify(board.items),original)
+ assert.equal(loadBoard(board.id).items[1].unfinished,true)
+ removeGame()
+ route()
+ board=emptyBoard('ranks')
+ undoRemoval()
+ assert.equal(board.items.length,0)
+ `)
+})
+test('Закрытие подписей до окончания таймера сохраняет правки и пустые значения',()=>{
+ editorTest(`
+ board=emptyBoard('points')
+ board.showCaptions=true
+ modalState='captions'
+ initialCaptions=defaultCaptions
+ const fields=ranks(board).map(id=>({dataset:{level:id},value:defaultCaptions[id]}))
+ document.querySelectorAll=()=>fields
+ drawBoard=showSync=()=>{}
+ const history={state:null}
+ fields[0].value=' Моя   игра '
+ fields[1].value=''
+ queueCaptions()
+ finishCaptionEdit()
+ const loaded=loadBoard(board.id)
+ assert.equal(rankCaption(loaded,'10'),'Моя игра')
+ assert.equal(rankCaption(loaded,'9'),'')
+ assert.equal(captionTimer,null)
+ `)
+})
 test('Клавиатура, импорт и добавление игр',()=>{
  const html=file('public/index.html','utf8')
  assert.match(html,/data-action="skip"/)
+ assert.ok(html.indexOf('src="app.js"')<html.indexOf('src="steam.js"'))
+ assert.match(source,/aria-keyshortcuts="\/"/)
  assert.match(source,/label for="gameSearch"/)
  assert.match(source,/label for="gameName"/)
  assert.match(source,/role="alert" id="importError"/)
@@ -986,6 +1031,45 @@ test('Steam и PlayStation одной игры объединяются даже
  const b=c.emptyBoard('points')
  b.items=[c.savedItem(seen[0],'10')]
  assert.equal(c.platforms(c.cleanBoard(b).items[0]),'Steam · PlayStation')
+})
+test('Первые ответы Sony и Microsoft видны до Steam, позднее совпадение дополняет строку Sony',async()=>{
+ let release
+ const waiting=new Promise(resolve=>{release=resolve})
+ const c=client(true,{fetch:async url=>{
+   if(url.startsWith('catalog/')){
+     await waiting
+     return Response.json({response:{store_items:[gameFixture]}})
+   }
+   if(url.includes('store.playstation.com'))return Response.json({links:[{...psFixture,name:'Fixture',release_date:'2023-01-05'}]})
+   const code='ABCDEFGHIJKL'
+   if(url.includes('autosuggest'))return Response.json({Results:[{Products:[{ProductId:code,Type:'Game'}]}]})
+   return Response.json({Products:[{ProductId:code,ProductType:'Game',LocalizedProperties:[{ProductTitle:'Fixture II'}],Properties:{}}]})
+ }})
+ const seen=[]
+ const pending=c.discover('Fixture',new AbortController().signal,true,batch=>seen.push(...c.mergeStoreResults(seen,batch)))
+ // All immediate fixtures have finished by the next event-loop turn.
+ await new Promise(resolve=>setImmediate(resolve))
+ const first=seen.slice()
+ release()
+ await pending
+ assert.equal(first.length,2)
+ assert.ok(first.some(g=>g.id.startsWith('x')))
+ const index=first.findIndex(g=>g.id==='p'+psFixture.id)
+ assert.ok(index>=0)
+ assert.equal(seen.length,2)
+ assert.equal(seen[index].id,String(gameFixture.id))
+ assert.equal(c.platforms(seen[index]),'Steam · PlayStation')
+ const saved=c.savedItem(first[index],'8')
+ assert.equal(c.catalogId(saved),seen[index].id)
+ assert.equal(c.entry(saved).id,first[index].id)
+})
+test('После отмены запроса устаревшие ответы не отображаются',async()=>{
+ const controller=new AbortController(),seen=[]
+ const c=client(true,{fetch:async()=>Response.json({links:[psFixture],Results:[]})})
+ const pending=c.discover('Gravity Rush 2',controller.signal,false,games=>seen.push(...games))
+ controller.abort()
+ await pending
+ assert.equal(seen.length,0)
 })
 test('Steam недоступен, поиск Microsoft Store продолжает работать',async()=>{
  const c=client(true,{fetch:async url=>{

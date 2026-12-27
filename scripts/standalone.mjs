@@ -14,6 +14,7 @@ function inline(s){
  return '<script>'+s.replaceAll('</script','<\\/script')+'</script>'
 }
 const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+styles+'</style>')
+ .replace(/(<script src="api\.js" defer>[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4")
  .replace(/<script src="([^"]+)" defer><\/script>/g,(_,name)=>{
    if(name==='catalog.js')return inline('const catalog='+JSON.stringify(games))
    let s=read(name)
@@ -21,4 +22,4 @@ const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'
    if(name==='api.js')s=s.replace(/const coverURL=.+/,'const coverURL=g=>g.local?g.art:byId.get(g.coverId||g.id)?.art||directCover(g)')
    return inline(s)
  })
-write(process.argv[2]||"TierStack.html","<!-- "+(read("fonts/OFL.txt")+"\n"+read("fonts/unbounded-OFL.txt")+"\n"+read("playstation-titles-license.txt")).replaceAll("--","–")+" -->\n"+copy.replace(/(<script>const catalog=[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4"))
+write(process.argv[2]||"TierStack.html","<!-- "+(read("fonts/OFL.txt")+"\n"+read("fonts/unbounded-OFL.txt")+"\n"+read("playstation-titles-license.txt")).replaceAll("--","–")+" -->\n"+copy)
