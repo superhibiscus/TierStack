@@ -756,6 +756,32 @@ test('Клавиатура, импорт и добавление игр',()=>{
  assert.match(source,/aria-pressed=/)
  assert.match(source,/aria-label="Скачать PNG"/)
 })
+test('Заставка сокращается при повторном входе и пропускается для прямых ссылок и уменьшенного движения',()=>{
+ const html=file('public/index.html','utf8')
+ const script=html.match(/<script id="playIntro">([\s\S]*?)<\/script>/)[1]
+ const localStorage=memoryStorage()
+ function openPage(hash='',reduce=false){
+   const window=new EventTarget(),mark=new EventTarget(),body={dataset:{}}
+   mark.remove=()=>{mark.removed=true}
+   const document={body,getElementById:()=>mark}
+   runInNewContext(script,{window,document,localStorage,location:{hash},matchMedia:()=>({matches:reduce})})
+   return {window,mark,body}
+ }
+ assert.ok(openPage('#/s1.example').mark.removed)
+ assert.ok(openPage('',true).mark.removed)
+ const first=openPage()
+ assert.equal(first.body.dataset.intro,'full')
+ const press=new Event('pointerdown',{cancelable:true})
+ first.window.dispatchEvent(press)
+ assert.ok(first.mark.removed)
+ assert.equal(first.body.dataset.intro,undefined)
+ assert.equal(press.defaultPrevented,false)
+ const again=openPage()
+ assert.equal(again.body.dataset.intro,'quick')
+ again.mark.dispatchEvent(Object.assign(new Event('animationend'),{animationName:'launchFade'}))
+ assert.ok(again.mark.removed)
+ assert.equal(again.body.dataset.intro,undefined)
+})
 test('Создание сразу открывает выбор шкалы, инструкция вызывается отдельно',()=>{
  editorTest(`
  let shown

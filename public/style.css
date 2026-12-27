@@ -171,6 +171,82 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
  .intro p{margin:12px 0 16px}
 }
 
+/* One short logo assembly, independent of catalogue or network readiness. */
+#launch{display:none}
+@media (prefers-reduced-motion:no-preference){
+ body[data-intro]{--run:.98s}
+ body[data-intro=quick]{--run:.39s}
+ [data-intro] #launch{
+  --lit:#fff;--silver:#c4cbd9;--edge:#727c92;--glow:#adbffd;
+  display:grid;place-items:center;position:fixed;inset:0;z-index:90;pointer-events:none;
+  background:var(--bg);isolation:isolate;opacity:0;
+  animation:launchFade var(--run) linear both
+ }
+ [data-theme=light] #launch{
+  --lit:#14151b;--silver:#343745;--edge:#747d94;--glow:#8295cb
+ }
+ #launch::before,#launch::after{
+  content:'';position:absolute;pointer-events:none;
+  background:radial-gradient(closest-side,var(--glow),transparent);opacity:0
+ }
+ #launch::before{
+  width:min(760px,130vw);height:min(640px,95vh);
+  animation:launchLight var(--run) ease-in-out both
+ }
+ #launch::after{
+  width:clamp(118px,22vmin,191px);height:11px;top:calc(50% + clamp(57px,9.5vmin,87px));
+  animation:launchReflection var(--run) ease-in-out both
+ }
+ #launch svg{position:relative;width:clamp(102px,17vmin,158px);height:auto;overflow:visible}
+ #launch .assemble{transform-origin:50% 50%;animation:launchMark var(--run) var(--ease) both}
+ #launch .piece{
+  --x:0px;--y:-18px;
+  animation:launchAssemble calc(var(--run) * .43) cubic-bezier(.38,.14,.18,1) both
+ }
+ #launch .leftFacet{--x:-19px;--y:10px;animation-delay:calc(var(--run) * .07)}
+ #launch .rightFacet{--x:19px;--y:10px;animation-delay:calc(var(--run) * .11)}
+ #launch .sweep{animation:launchSheen var(--run) linear both}
+ [data-theme=light] #launch .sweep{opacity:.42}
+ [data-intro] .intro h1{animation:launchTitle var(--run) var(--ease) both}
+ [data-intro] .intro p,[data-intro] .ctas{animation:launchActions var(--run) var(--ease) both}
+}
+@keyframes launchFade{
+ 0%,58%{opacity:1}95%,100%{opacity:0}
+}
+@keyframes launchAssemble{
+ from{opacity:0;transform:translate(var(--x),var(--y))}
+ 27%{opacity:.95}
+ 82%{opacity:1;transform:translate(calc(var(--x) * -.02),calc(var(--y) * -.02))}
+ to{opacity:1;transform:none}
+}
+@keyframes launchSheen{
+ 0%,40%{transform:translateX(-21px)}
+ 72%,100%{transform:translateX(56px)}
+}
+@keyframes launchMark{
+ 0%{transform:scale(.92)}
+ 54%,63%{opacity:1;transform:none}
+ 77%,100%{opacity:0;transform:scale(1.08) translateY(-1.5px)}
+}
+@keyframes launchLight{
+ from{opacity:.025;transform:scale(.63)}
+ 56%{opacity:.12}
+ to{opacity:0;transform:scale(1.13)}
+}
+@keyframes launchReflection{
+ 0%,17%{opacity:0;transform:scaleX(.25)}
+ 51%{opacity:.27;transform:scaleX(.81)}
+ 81%,100%{opacity:0;transform:scaleX(1.22)}
+}
+@keyframes launchTitle{
+ 0%,71%{opacity:0;transform:translateY(12px)}
+ to{opacity:1;transform:none}
+}
+@keyframes launchActions{
+ 0%,76%{opacity:0}
+ to{opacity:1}
+}
+
 /* Overlays */
 body:has(dialog[open]){overflow:hidden}
 dialog{background:linear-gradient(145deg,var(--shine),transparent 59%),color-mix(in srgb,var(--surface) 94%,transparent);color:inherit;border:1px solid var(--rim);border-radius:30px;width:min(486px,calc(100% - 28px));max-width:100%;max-height:90svh;padding:0;box-shadow:0 40px 110px #0006,inset 0 1px var(--shine)}
