@@ -6,19 +6,31 @@ let modalOpener,queryRequest,metadataRequest,remainingResults=[],removedGame,ran
 const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
 const onlineStores=!offlineFile&&location.protocol==='https:'
-let steam
-// Only the editor and saved boards need the two game indexes.
-const catalogReady=new Promise(resolve=>{
- document.addEventListener('DOMContentLoaded',()=>{
-   try{
-     initCatalog()
-     steam=steamFeed()
-     resolve(true)
-   }catch{
-     resolve(false)
-   }
- },{once:true})
-})
+let steam,catalogReady
+// Wait for the other deferred editor scripts, including on direct links.
+const pageReady=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))
+function loadCatalogFile(src){
+ return new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.onload=resolve
+   script.onerror=reject
+   script.src=src
+   document.head.append(script)
+ })
+}
+function ensureCatalog(){
+ // The standalone HTML already contains both files. Concurrent actions share one load.
+ return catalogReady??=pageReady.then(async()=>{
+   await Promise.all([
+     typeof catalog==='undefined'&&loadCatalogFile('catalog.js'),
+     typeof steamCatalog==='undefined'&&loadCatalogFile('steam.js'),
+     typeof boardLink==='undefined'&&loadCatalogFile('links.js')
+   ])
+   initCatalog()
+   steam=steamFeed()
+   return true
+ }).catch(()=>false)
+}
 let chartTimer,shownChart
 const statusMeta={
  playing:{label:'Прохожу',color:'#bba4ff'},
@@ -128,8 +140,8 @@ function closeModal(){
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()})
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal()})
 function altButton(){
- if(!byId)return
- const latest=savedBoards()[0]
+ const latest=latestBoard()
+ if(!latest&&$('#alt').dataset.action==='tutorial')return
  $('#alt').outerHTML=latest?btn('open','Продолжить','folder','glass',attr(latest.id)+' id="alt" title="'+esc(latest.title)+'"'):btn('tutorial','Как это работает','help','glass','id="alt"')
 }
 function howItWorks(inEditor=false){
@@ -159,6 +171,7 @@ function shelfSwitches(list){
  return `<fieldset class="shelfOptions"><legend>${list?'Вид полок':'Дополнительные полки'}</legend><div>${switches}${captions}</div></fieldset>`
 }
 function choose(){
+ ensureCatalog()
  selected=''
  const choice=(mode,label)=>{
    const levels=ranks({mode})
@@ -218,6 +231,8 @@ async function route(){
  hideToast()
  removedGame=null
  clearTimeout(chartTimer);clearTimeout(searchTimer);queryRequest?.abort();metadataRequest?.abort();searchToken++
+ remote.clear()
+ remainingResults=[]
  const old=board
  const id=location.hash.slice(2)
  board=null
@@ -226,15 +241,16 @@ async function route(){
  document.title='TierStack — игровые тир-листы'
  window.scrollTo(0,0)
  if(!id){editor.replaceChildren?.();altButton();if(old)home.focus({preventScroll:true});return}
+ const shared=/^s[12]\./.test(id)
+ if(!location.hash.startsWith('#/')||id.length>maxLink||(!boardId(id)&&!shared))return fallback()
  editor.innerHTML='<div class="empty">Загружаем тир-лист…</div>'
- if(!steam&&!(await catalogReady)){
+ if(!steam&&!(await ensureCatalog())){
    if(token===routeToken)catalogError()
    return
  }
  if(token!==routeToken)return
- if(!location.hash.startsWith('#/'))return fallback()
  try{
-   const next=id.startsWith('s1.')?await readLink(id):loadBoard(id)
+   const next=shared?await readLink(id):loadBoard(id)
    if(token!==routeToken)return
    if(!next)return fallback()
    board=next;renderEditor();editor.focus({preventScroll:true})
@@ -430,10 +446,12 @@ function shelfMarkup(id,index,scaleSize){
    <div class="rank" aria-hidden="true">${label}<small></small>${status?'':'<span class="rankCaption"></span>'}</div><div class="lane"></div></div>`
 }
 // Keep cover nodes even when adding or removing optional shelves.
-function drawBoard(){
+function drawBoard(departingId){
  const current=board.items,levels=shelfIds(board)
  const shelves=$('.shelves')
  const oldCards=new Map($$('#editor .card').map(el=>[el.dataset.id,el]))
+ // Keep the remaining cards in their slots when a card leaves a long shelf.
+ oldCards.get(departingId)?.remove()
  const layout=levels.join(',')
  if(shelves.dataset.layout!==layout){
    shelves.dataset.layout=layout
@@ -591,6 +609,7 @@ function aboutChart(){
 function search(){
  clearTimeout(chartTimer);clearTimeout(searchTimer)
  queryRequest?.abort()
+ remote.clear()
  const token=++searchToken,q=$('#gameSearch').value.trim(),box=$('#results')
  if(!q){
    remainingResults=[]
@@ -614,7 +633,7 @@ function search(){
  searchTimer=setTimeout(async()=>{
    const limit=setTimeout(()=>controller.abort(),9000)
    const presented=[...local]
-   function append(found,finished){
+   function append(found){
      if(token!==searchToken)return
      const matches=mergeStoreResults(presented,found,(previous,game)=>{
        remote.set(game.id,game)
@@ -642,12 +661,13 @@ function search(){
      if(exact.length)box.querySelector('.matches').insertAdjacentHTML('afterbegin',exact.map(result).join(''))
      message.insertAdjacentHTML('beforebegin',matches.filter(g=>!exact.includes(g)).map(result).join(''))
      updateRows()
-     if(finished)message.textContent=presented.length?'':nothing
-     if(presented.length||finished)status.textContent=presented.length?hint+' · '+count(presented.length):nothing
+     if(presented.length)status.textContent=hint+' · '+count(presented.length)
    }
    try{
-     await discover(q,controller.signal,onlineStores,batch=>append(batch,false))
-     append([],true)
+     await discover(q,controller.signal,onlineStores,append)
+     if(token!==searchToken)return
+     $('.remoteState').textContent=presented.length?'':nothing
+     if(!presented.length)status.textContent=nothing
    }catch{
      if(token!==searchToken)return
      const text=local.length?'':'Встроенный каталог проверен. Поиск в магазинах недоступен.'
@@ -683,7 +703,8 @@ function addCustom(){
  settle(id)
 }
 function add(ids,source){
- const fresh=ids.filter(id=>!board.items.some(i=>catalogId(i)===id)).map(id=>byId.get(id)||remote.get(id)).filter(Boolean)
+ const existing=new Set(board.items.map(catalogId))
+ const fresh=ids.filter(id=>!existing.has(id)).map(id=>byId.get(id)||remote.get(id)).filter(Boolean)
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
  const rect=source?.querySelector('.art')?.getBoundingClientRect()
@@ -709,7 +730,7 @@ function removeGame(){
  const name=dialogGame.name
  removedGame={item,index,next:board.items[index]}
  persist(board)
- drawBoard()
+ drawBoard(item.id)
  closeModal()
  toast('Удалено · '+name,btn('undoRemoval','Вернуть'))
 }
@@ -729,15 +750,26 @@ function undoRemoval(){
  toast('Игра возвращена · '+entry(item).name)
 }
 function move(id,rank,before){
+ if(board.readonly)return
  const old=board.items.find(i=>i.id===id)
  if(!old||id===before)return
+ const sameShelf=old.rank===rank
  old.rank=rank
  if(!ranks(board).includes(rank))delete old.unfinished
  const others=board.items.filter(i=>i.id!==id)
  const index=others.findIndex(i=>i.id===before)
  others.splice(index<0?others.length:index,0,old)
  board.items=others
- persist(board);drawBoard()
+ persist(board)
+ // In-row drags change neither the card nor the counts and statistics.
+ if(sameShelf){
+   const card=locate(id),anchor=before?locate(before):null
+   if(card?.parentElement&&(!before||anchor?.parentElement===card.parentElement)){
+     card.parentElement.insertBefore(card,anchor)
+     return
+   }
+ }
+ drawBoard(id)
 }
 function reorderIndex(items,id,delta){
  const item=items.find(i=>i.id===id)
@@ -814,7 +846,8 @@ function refreshRelated(){
  if(!dialogGame||board.readonly)return
  if($('#seriesBody')){
    const games=series(dialogGame)
-   const has=g=>board.items.some(i=>catalogId(i)===g.id)
+   const existing=new Set(board.items.map(catalogId))
+   const has=g=>existing.has(g.id)
    const checked=new Set($$('.family :checked').map(i=>i.value))
    const position=$('.family')?.scrollTop||0
    const focused=$('#seriesBody').contains(document.activeElement)?document.activeElement:null
@@ -1147,12 +1180,14 @@ function catalogError(){
 async function act(button){
  const {action:a,id,rank}=button.dataset
  if(!steam&&(a==='create'||a==='lists')){
+   const token=routeToken
    button.setAttribute('aria-disabled','true')
    if(a==='create')button.textContent='Загружаем игры…'
    else toast('Загружаем тир-листы…')
-   const ready=await catalogReady
+   const ready=await ensureCatalog()
    button.removeAttribute('aria-disabled')
-   if(!button.isConnected||a==='create'&&(!modal.open||modalState!=='choose'))return
+   if(!button.isConnected||token!==routeToken||a==='create'&&(!modal.open||modalState!=='choose'))return
+   if(a==='lists'&&modal.open)return
    if(a==='lists')hideToast()
    if(!ready)return catalogError()
  }
@@ -1286,7 +1321,7 @@ const prng=()=>((seed=seed*16807%2147483647)/2147483647)
 $('.sky').innerHTML=Array.from({length:160},()=>`<b style="left:${prng()*100}%;top:${prng()*95}%;--s:${prng()*1.7+.55}px;opacity:${prng()*.66+.1}"></b>`).join('')
 updateTheme()
 if(location.hash)route()
-else catalogReady.then(ready=>{if(ready&&!location.hash)altButton()})
+else altButton()
 if(typeof earlyClick==='function'){
  document.removeEventListener('click',earlyClick)
  if(!location.hash)earlyClick.button?.click()

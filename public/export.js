@@ -11,13 +11,14 @@ function captionLines(ctx,label){
 async function artwork(g){
  for(const url of [...new Set([coverURL(g),...(!offlineFile&&!g.local?[directCover(g)]:[])])]){
   if(!url)continue
+  let timeout
   try{
    const img=new Image()
    if(location.protocol!=='file:'||!g.local)img.crossOrigin='anonymous'
    img.src=url
-   await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(reject,4700))])
+   await Promise.race([img.decode(),new Promise((_,reject)=>{timeout=setTimeout(reject,4700)})])
    return img
-  }catch{}
+  }catch{}finally{clearTimeout(timeout)}
  }
 }
 async function exportPNG(b,button){
@@ -28,10 +29,12 @@ async function exportPNG(b,button){
   const columns=9,cell=247,row=349,width=218,heightCover=327
   const rows=levels.map(rank=>snapshot.items.filter(i=>i.rank===rank).map(entry))
   const heights=rows.map(games=>Math.max(165,Math.ceil(games.length/columns)*row+32))
-  const c=document.createElement('canvas'),ctx=c.getContext('2d')
   const gap=levels.length>scaleSize?24:0
-  c.width=2560;c.height=226+gap+heights.reduce((n,h)=>n+h+16,0)
-  if(c.height>31000)throw Error('Список слишком большой для одного PNG')
+  const totalHeight=226+gap+heights.reduce((n,h)=>n+h+16,0)
+  if(totalHeight>31000)throw Error('Список слишком большой для одного PNG')
+  const c=document.createElement('canvas')
+  c.width=2560;c.height=totalHeight
+  const ctx=c.getContext('2d')
   const box=(x,y,w,h,r,color)=>{
    ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()
   }
@@ -107,6 +110,7 @@ async function exportPNG(b,button){
     top+=height+16
   }
   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'))
+  c.width=c.height=0
   if(!blob)throw Error('Браузер не смог создать PNG')
   const a=document.createElement('a')
   a.href=URL.createObjectURL(blob);a.download=snapshot.title+'.png';a.click()

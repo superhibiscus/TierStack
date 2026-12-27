@@ -26,7 +26,7 @@ const genreTags={
 const tagGenre=new Map(Object.entries(genreTags).flatMap(([genre,ids])=>ids.map(id=>[id,genre])))
 const broadTags={19:'Экшен',21:'Приключения',597:'Казуальная',1644:'Симулятор',1687:'Стелс',1742:'Приключения',4106:'Приключения',12472:'Симулятор',15045:'Симулятор',29482:'Экшен',176981:'Шутер',379975:'Казуальная'}
 function steamGenre(tags=[]){
- const top=tags.slice(0,20)
+ const top=Array.isArray(tags)?tags.slice(0,20).filter(Number.isInteger):[]
  const specific=top.findIndex(t=>tagGenre.has(t))
  const broad=top.findIndex(t=>broadTags[t])
  if(specific>=0&&(specific<7||broad<0||specific<=broad+3))return tagGenre.get(top[specific])
@@ -181,6 +181,7 @@ function requireValue(valid){
 // Older search results paired two titles with unrelated Steam releases.
 // Never redirect the actual owners of those IDs or collapse two saved cards.
 function correctedId(item,ids){
+  if(item.id!=='530320'&&item.id!=='1430590')return item.id
   const name=typeof item.name==='string'?norm(item.name):''
   if(item.id==='530320'&&['sallyface','sullyface','sallyfaceepisodeone','саллифейс'].includes(name)&&!ids.has('541570'))return '541570'
   if(item.id==='1430590'&&name.endsWith('thecosmicshake')&&!ids.has('1282150'))return '1282150'
@@ -192,9 +193,12 @@ function savedItem(g,rank=null){
   return byId.has(id)?base:{...base,art,platforms,genre,date,description,capsule,hero}
 }
 // Only copy explicitly allowed data from links and files. No arbitrary cover URLs.
+function validHeader(input){
+  return input && ['points','ranks'].includes(input.mode) && Array.isArray(input.items) && input.items.length<=maxGames &&
+    typeof input.title==='string' && input.title.length<=72 && input.title.trim()!==''
+}
 function cleanBoard(input){
-  requireValue(input && ['points','ranks'].includes(input.mode) && Array.isArray(input.items) && input.items.length<=maxGames)
-  requireValue(typeof input.title==='string' && input.title.trim() && input.title.length<=72)
+  requireValue(validHeader(input))
   const {statuses=[]}=input
   requireValue(Array.isArray(statuses)&&statuses.length<=statusIds.length)
   const enabled=statusIds.filter(id=>statuses.includes(id))
@@ -262,12 +266,28 @@ function loadBoard(id){
     return {...cleanBoard(b),id,revision:revisionOf(b),modified:Number.isFinite(b.modified)?b.modified:Date.now()}
   }catch{return null}
 }
-function savedBoards(){
+function savedIds(){
   const ids=new Set(drafts.keys())
   try{
     for(const key of Object.keys(localStorage))if(key.startsWith('ts:board:'))ids.add(key.slice(9))
   }catch{} // Storage may be disabled even for reads.
-  return [...ids].map(loadBoard).filter(Boolean).sort((a,b)=>b.modified-a.modified)
+  return [...ids].filter(boardId)
+}
+// "Continue" only needs a title and an ID. Opening the list still runs cleanBoard.
+function latestBoard(){
+  let latest
+  for(const id of savedIds()){
+    try{
+      const b=drafts.get(id)||storedBoard(id)
+      if(b?.id!==id||!validHeader(b))continue
+      const modified=Number.isFinite(b.modified)?b.modified:0
+      if(!latest||modified>latest.modified)latest={id,title:b.title.trim(),modified}
+    }catch{} // Ignore a damaged entry without hiding the other lists.
+  }
+  return latest
+}
+function savedBoards(){
+  return savedIds().map(loadBoard).filter(Boolean).sort((a,b)=>b.modified-a.modified)
 }
 function copyTitle(title,force=false){
   const used=new Set(savedBoards().map(b=>b.title))
@@ -329,75 +349,31 @@ function parseBackup(text){
   return {...emptyBoard(data.mode),...cleanBoard(data)}
 }
 
-// The URL fragment omits the private tray, completion flags and hidden captions.
-async function boardLink(b){
-  const {title,mode,items,statuses,showCaptions,captions}=cleanBoard(b)
-  const placed=items.filter(i=>i.rank!==null).map(({unfinished,...i})=>{
-    if(byId.has(i.id))return [i.id,i.rank]
-    // A public link carries only small metadata. Fetch missing details by ID.
-    delete i.description
-    return i
-  })
-  const data=[b.id,mode,title,placed]
-  if(statuses||showCaptions)data.push(statuses||[])
-  if(showCaptions)data.push(captions||{})
-  const text=JSON.stringify(data)
-  let bytes=new TextEncoder().encode(text),kind='j'
-  if(typeof CompressionStream!=='undefined'){
-    const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))
-    const packed=new Uint8Array(await new Response(stream).arrayBuffer())
-    if(packed.length<bytes.length){bytes=packed;kind='z'}
-  }
-  if(bytes.length>maxLink)throw Error('Ссылка слишком длинная. Отправь PNG.')
-  const link=location.href.split(/[?#]/)[0]+'#/s1.'+kind+base64url(String.fromCharCode(...bytes))
-  if(link.length>maxLink)throw Error('Ссылка слишком длинная. Отправь PNG.')
-  return link
-}
-async function readLink(value){
-  requireValue(value.length<=maxLink && /^s1\.[jz][a-zA-Z0-9_-]+$/.test(value))
-  const raw=atob(value.slice(4).replace(/-/g,'+').replace(/_/g,'/'))
-  let bytes=Uint8Array.from(raw,c=>c.charCodeAt(0))
-  if(value[3]==='z'){
-    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader()
-    const parts=[]
-    let size=0
-    for(;;){
-      const {done,value:part}=await reader.read()
-      if(done)break
-      size+=part.length
-      if(size>maxFile){await reader.cancel();throw Error('Слишком много данных')}
-      parts.push(part)
-    }
-    bytes=await new Blob(parts).arrayBuffer()
-  }
-  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-  requireValue(Array.isArray(data) && data.length>=4 && data.length<=6)
-  const [id,mode,title,rows,statuses,captions]=data
-  requireValue(boardId(id) && Array.isArray(rows) && rows.length<=maxGames)
-  const items=rows.map(row=>Array.isArray(row)?{id:row[0],rank:row[1],genre:row[2]}:row)
-  const b=cleanBoard({mode,title,items,statuses,showCaptions:data.length===6,captions})
-  requireValue(b.items.every(i=>i.rank!==null))
-  return {...b,id,readonly:true}
-}
-
 // Microsoft Store permits direct browser access. The built-in catalog works independently.
 async function msData(query,signal){
   const res=await fetch('https://displaycatalog.mp.microsoft.com/v7.0/'+query,{signal,credentials:'omit',referrerPolicy:'no-referrer'})
   if(!res.ok)throw Error('Microsoft Store')
   return res.json()
 }
-const productIDs=items=>items.flatMap(s=>s.Products||[]).filter(p=>p.Type==='Game'&&/^[A-Z0-9]{12}$/.test(p.ProductId))
-const microsoftImages=p=>p?.Images?.find(i=>i.ImagePurpose==='Poster')||p?.Images?.find(i=>i.ImagePurpose==='BoxArt')
+const productIDs=items=>items.flatMap(s=>s?.Products||[]).filter(p=>p?.Type==='Game'&&typeof p.ProductId==='string'&&/^[A-Z0-9]{12}$/.test(p.ProductId))
+function microsoftImages(p){
+ if(!Array.isArray(p?.Images))return
+ return p.Images.find(i=>i?.ImagePurpose==='Poster')||p.Images.find(i=>i?.ImagePurpose==='BoxArt')
+}
 function msGame(d){
- const p=d.LocalizedProperties.find(i=>i.Language?.startsWith('ru'))||d.LocalizedProperties[0]
- const pic=microsoftImages(p)||microsoftImages(d.LocalizedProperties[0])
- const src=pic?.Uri?.replace(/^\/\//,'https://')?.split('?')[0]
+ const locales=d.LocalizedProperties.filter(i=>typeof i?.ProductTitle==='string'&&i.ProductTitle.trim())
+ if(!locales.length)return
+ const p=locales.find(i=>typeof i.Language==='string'&&i.Language.startsWith('ru'))||locales[0]
+ const pic=microsoftImages(p)||microsoftImages(locales[0])
+ const src=typeof pic?.Uri==='string'?pic.Uri.replace(/^\/\//,'https://').split('?')[0]:''
  const art=msImage(src)?src:undefined
- const date=d.MarketProperties?.[0]?.OriginalReleaseDate
+ const date=String(d.MarketProperties?.[0]?.OriginalReleaseDate).match(/^\d{4}-\d{2}-\d{2}/)?.[0]
  const year=date?.slice(0,4)||''
  const categories={Fighting:'Файтинг',Platformer:'Платформер','Puzzle & trivia':'Головоломка','Card & board':'Карточная игра','Action & adventure':'Приключения',Shooter:'Шутер','Role playing':'RPG','Racing & flying':'Гонки','Simulation':'Симулятор',Strategy:'Стратегия','Puzzle':'Головоломка','Sports':'Спорт'}
- const desc=(p.ShortDescription||p.ProductDescription||'').trim()
- return {id:'x'+d.ProductId,name:p.ProductTitle.slice(0,180),year,art,platforms:d.Properties?.XboxLiveTier||d.Properties?.XboxConsoleGenCompatible?.length?'x':'m',date:date?.slice(0,10).split('-').reverse().join('.'),genre:categories[d.Properties?.Category],description:desc.length>500?desc.slice(0,496)+'…':desc}
+ const desc=[p.ShortDescription,p.ProductDescription].find(s=>typeof s==='string'&&s.trim())?.trim()||''
+ const category=d.Properties?.Category
+ const genre=typeof category==='string'&&Object.hasOwn(categories,category)?categories[category]:undefined
+ return {id:'x'+d.ProductId,name:p.ProductTitle.trim().slice(0,180),year,art,platforms:d.Properties?.XboxLiveTier||d.Properties?.XboxConsoleGenCompatible?.length?'x':'m',date:date?.split('-').reverse().join('.'),genre,description:desc.length>500?desc.slice(0,496)+'…':desc}
 }
 async function searchMicrosoft(q,signal){
   const lang=/[а-яё]/i.test(q)?'ru-ru':'en-us'
@@ -408,8 +384,8 @@ async function searchMicrosoft(q,signal){
 }
 async function microsoftItems(ids,signal){
   const data=await msData('products?bigIds='+ids.join(',')+'&market=US&languages=ru-ru,en-us',signal)
-  const games=data.Products.filter(d=>ids.includes(d.ProductId)&&d.ProductType==='Game'&&d.LocalizedProperties?.length).map(msGame)
-  return games
+  return data.Products.filter(d=>ids.includes(d?.ProductId)&&d.ProductType==='Game'&&Array.isArray(d.LocalizedProperties))
+    .slice(0,ids.length).map(msGame).filter(Boolean)
 }
 
 // Render forwards only these fixed paths. Neither API needs credentials.
@@ -423,18 +399,20 @@ async function steamItems(path,params,signal){
   const res=await fetch('catalog/steam/'+path+'?input_json='+encodeURIComponent(JSON.stringify(payload)),requestOptions(signal))
   if(!res.ok)throw Error('Steam')
   const {response}=await res.json()
-  return (response.store_items||[]).map(steamGame).filter(Boolean)
+  return (response.store_items||[]).slice(0,params.max_results||params.ids.length).map(steamGame).filter(Boolean)
 }
 function steamGame(item){
-  if(item.item_type!==0||item.type!==0||item.success!==1||!item.visible||!item.name||!Number.isSafeInteger(item.id)||item.id<=0)return
+  if(item?.item_type!==0||item.type!==0||item.success!==1||!item.visible||
+     typeof item.name!=='string'||!item.name.trim()||!Number.isSafeInteger(item.id)||item.id<=0||item.id>9999999999)return
   const id=String(item.id)
   if(byId.has(id))return byId.get(id)
   const stamp=item.release?.original_release_date||item.release?.steam_release_date
   const style=typeof item.release?.coming_soon_display==='string'?item.release.coming_soon_display:'date_full'
-  const full=stamp>0?new Date(stamp*1000).toLocaleDateString('ru-RU',{timeZone:'UTC'}):''
+  const full=Number.isSafeInteger(stamp)&&stamp>0&&stamp<253402300800?new Date(stamp*1000).toLocaleDateString('ru-RU',{timeZone:'UTC'}):''
   const date=style==='date_full'?full:'',year=style.startsWith('date_')?full.slice(-4):''
-  const g={id,name:item.name.slice(0,180),platforms:'s',date,year,
-    genre:steamGenre(item.tagids),description:(item.basic_info?.short_description||'').trim().slice(0,500)}
+  const desc=item.basic_info?.short_description
+  const g={id,name:item.name.trim().slice(0,180),platforms:'s',date,year,
+    genre:steamGenre(item.tagids),description:typeof desc==='string'?desc.trim().slice(0,500):''}
   if(assetPath(item.assets?.library_capsule))g.capsule=item.assets.library_capsule
   if(assetPath(item.assets?.library_hero))g.hero=item.assets.library_hero
   return g
@@ -475,7 +453,7 @@ async function searchPlayStation(q,signal){
   if(!res.ok)throw Error('PlayStation Store')
   const {links=[]}=await res.json()
   const terms=q.split(/[^\p{L}\d]+/u).map(norm).filter(Boolean)
-  return links.map(playStationGame).filter(game=>{
+  return links.slice(0,30).map(playStationGame).filter(game=>{
     if(!game)return false
     const known=storeMatch(game)
     return [game.name,decimalTitle(game.name),known?.name].some(title=>{

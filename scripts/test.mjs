@@ -2,12 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync as file} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {createHash} from 'node:crypto'
+import {deflateSync} from 'node:zlib'
+import {securePage} from './csp.mjs'
 function memoryStorage(){
  return {getItem(k){return this[k]??null},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
 }
 function client(compress=true,globals={}){
  const localStorage=memoryStorage()
- const code=['catalog','steam','api','popular'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','links','popular'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  return runInNewContext(code+`
  initCatalog()
  function showSync(){}
@@ -175,7 +178,7 @@ for(const mode of ['points','ranks'])test('Личный список, ссылк
  assert.ok(author.persist(b))
  assert.equal(author.savedBoards()[0].items.length,3)
  const link=await author.boardLink(b)
- assert.ok(link.startsWith('https://app.test/#/s1.'))
+ assert.ok(link.startsWith('https://app.test/#/s2.'))
  const shared=await friend.readLink(link.split('#/')[1])
  assert.equal(shared.readonly,true)
  assert.equal(shared.title,b.title)
@@ -281,15 +284,77 @@ test('Отклоняются неизвестные, повторные и вы�
  const data=[b.id,b.mode,'Test',[['620','playing']],['dropped']]
  await assert.rejects(c.readLink('s1.j'+Buffer.from(JSON.stringify(data)).toString('base64url')))
 })
-test('Сжатие большого списка и совместимость без сжатия',async()=>{
+test('По два символа на игру и совместимость без CompressionStream',async()=>{
  for(const compress of [true,false]){
    const c=client(compress),b=c.emptyBoard('ranks')
    b.items=c.allGames.slice(0,compress?500:15).map(g=>({id:g.id,rank:'S'}))
    const hash=(await c.boardLink(b)).split('#/')[1]
-   assert.equal(hash[3],compress?'z':'j')
+   assert.ok(hash.length<=22+2*b.items.length)
    const loaded=await c.readLink(hash)
    assert.equal(loaded.items.length,b.items.length)
    assert.ok(loaded.items.every((v,i)=>v.id===b.items[i].id))
+ }
+})
+test('Порядок кодов s2 остаётся неизменным при обновлении каталога',()=>{
+ const ids=runInNewContext(file('public/links.js','utf8')+'\nlinkIds')
+ assert.equal(createHash('sha256').update(ids.slice(0,3003).join(' ')).digest('hex'),
+   '6ba4668a4fdc25e281f3c663a47c51925b8dc002423ad5377a558b4ad5ce763c')
+ assert.ok(ids.length<=4083)
+ assert.equal(ids.length,new Set(ids).size)
+ const c=client()
+ for(const id of ids)assert.ok(c.byId.has(id),id)
+})
+test('Ссылка на 53 игры хранит порядок внутри полок и исключает личные поля',async()=>{
+ const c=client(),b=c.emptyBoard('points')
+ b.statuses=['playing','dropped']
+ const shelves=c.shelfIds(b)
+ b.items=Array.from({length:53},(_,i)=>({id:c.allGames[i*47].id,rank:shelves[i%12],unfinished:true}))
+ b.items.push({id:'uabcdefghijk',rank:null,name:'Скрыто'})
+ b.captions={10:'Скрытая подпись'}
+ const link=await c.boardLink(b)
+ assert.ok(link.length<185)
+ assert.equal(link.includes('?'),false)
+ const hash=link.split('#/')[1]
+ const restored=await client(false).readLink(hash)
+ assert.equal(restored.id,b.id)
+ assert.equal(restored.readonly,true)
+ assert.equal(restored.items.length,53)
+ assert.equal(restored.captions,undefined)
+ assert.ok(restored.items.every(i=>!i.unfinished))
+ for(const rank of shelves){
+   const ids=list=>Array.from(list.items).filter(i=>i.rank===rank).map(i=>i.id)
+   assert.deepEqual(ids(restored),ids(b))
+ }
+ for(const bad of [hash.slice(0,-1),hash.slice(0,-2),hash+'AA',hash+'.jW10',hash.slice(0,20)+'__'+hash.slice(22)]){
+   await assert.rejects(c.readLink(bad))
+ }
+})
+test('Старые ссылки s1 с JSON и deflate остаются доступны только для просмотра',async()=>{
+ const c=client(),id=c.emptyBoard('points').id
+ const bytes=Buffer.from(JSON.stringify([id,'points','Игры',[['620','10']],[],{'10':'Отлично'}]))
+ for(const hash of ['s1.j'+bytes.toString('base64url'),'s1.z'+deflateSync(bytes).toString('base64url')]){
+   const copy=await c.readLink(hash)
+   assert.equal(copy.id,id)
+   assert.equal(copy.readonly,true)
+   assert.equal(copy.items[0].id,'620')
+   assert.equal(c.rankCaption(copy,'10'),'Отлично')
+   assert.equal(c.persist(copy),false)
+ }
+})
+test('Дополнительные данные s2 проверяются после распаковки, включая ограничение размера',async()=>{
+ for(const compress of [true,false]){
+   const c=client(compress),b=c.emptyBoard('ranks')
+   b.title='Свой рейтинг 🎮'
+   b.items=Array.from({length:12},(_,i)=>({id:'u'+String(i).padStart(11,'0'),rank:'A',name:'Игра '+i,year:'2021'}))
+   const hash=(await c.boardLink(b)).split('#/')[1]
+   assert.equal(hash.split('.')[2][0],compress?'z':'j')
+   const copy=await c.readLink(hash)
+   assert.equal(copy.items[10].name,'Игра 10')
+   assert.equal(copy.title,b.title)
+   const header=hash.slice(0,hash.lastIndexOf('.'))
+   await assert.rejects(c.readLink(header))
+   await assert.rejects(c.readLink(header+'.j'+Buffer.from('["",null,[]]').toString('base64url')))
+   if(compress)await assert.rejects(c.readLink(header+'.z'+deflateSync(Buffer.alloc(1500001,32)).toString('base64url')),/Слишком много данных/)
  }
 })
 test('Неверные ссылки, ранг, дубликаты и посторонние URL',async()=>{
@@ -390,7 +455,7 @@ function editorTest(body){
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
- const code=['catalog','steam','api','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','links','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
 test('Подписи безопасны в карточке и переносятся по словам при экспорте PNG',()=>{
@@ -641,6 +706,36 @@ const source=file('public/app.js','utf8')
 function component(from,to){
  return source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)+from.length))
 }
+test('Главная не загружает каталог, одновременные действия ожидают одну инициализацию',async()=>{
+ const document=new EventTarget(),loaded=[]
+ document.createElement=()=>({})
+ document.head={append(script){loaded.push(script.src);script.onload()}}
+ let calls=0
+ const ensure=runInNewContext(component('let steam,catalogReady','let chartTimer')+';ensureCatalog',{
+   document,initCatalog:()=>calls++,steamFeed:()=>({})
+ })
+ document.dispatchEvent(new Event('DOMContentLoaded'))
+ await Promise.resolve()
+ assert.deepEqual(loaded,[])
+ const first=ensure()
+ assert.equal(ensure(),first)
+ assert.equal(await first,true)
+ assert.equal(await ensure(),true)
+ assert.deepEqual(loaded,['catalog.js','steam.js','links.js'])
+ assert.equal(calls,1)
+})
+test('Продолжить работает без каталога и пропускает испорченные записи',()=>{
+ const localStorage=memoryStorage()
+ const [latest,a,b]=runInNewContext(file('public/api.js','utf8')+
+   "\n[latestBoard,emptyBoard('points'),emptyBoard('ranks')]",{localStorage,crypto,btoa})
+ a.modified=1;b.modified=2
+ localStorage.setItem('ts:board:'+a.id,JSON.stringify(a))
+ localStorage.setItem('ts:board:'+b.id,JSON.stringify(b))
+ localStorage.setItem('ts:board:badbadbadbad12','{')
+ assert.equal(latest().id,b.id)
+ localStorage.setItem('ts:board:'+b.id,JSON.stringify({...b,title:[]}))
+ assert.equal(latest().id,a.id)
+})
 test('Порядок меняется только внутри текущего ряда',()=>{
  const reorder=runInNewContext(component('function reorderIndex','function reorder(delta)')+';reorderIndex')
  for(const rank of ['A','10',null]){
@@ -653,6 +748,24 @@ test('Порядок меняется только внутри текущего
   assert.equal(reorder(list,'a',-1),true)
   assert.equal(reorder(list,'unknown',1),false)
  }
+})
+test('При перестановке внутри полки перемещается только выбранная карточка',()=>{
+ editorTest(`
+ board=emptyBoard('points')
+ board.items=catalog.slice(0,53).map(g=>({id:g.id,rank:'10'}))
+ const first=board.items[0].id
+ const calls=[]
+ const lane={insertBefore:(el,anchor)=>calls.push([el.id,anchor?.id])}
+ editor.querySelector=s=>({id:s.match(/"([^"]+)"/)[1],parentElement:lane})
+ drawBoard=()=>assert.fail('unexpected redraw')
+ move(first,'10')
+ assert.deepEqual(calls,[[first,undefined]])
+ assert.equal(loadBoard(board.id).items.at(-1).id,first)
+ const anchor=board.items[3].id
+ move(first,'10',anchor)
+ assert.deepEqual(calls[1],[first,anchor])
+ assert.equal(loadBoard(board.id).items[3].id,first)
+ `)
 })
 test('Игры одного названия различимы по году, статус зависит от полки',()=>{
  const labels=[]
@@ -747,7 +860,8 @@ test('Закрытие подписей до окончания таймера �
 test('Клавиатура, импорт и добавление игр',()=>{
  const html=file('public/index.html','utf8')
  assert.match(html,/data-action="skip"/)
- assert.ok(html.indexOf('src="app.js"')<html.indexOf('src="steam.js"'))
+ assert.match(html,/src="app\.js" defer/)
+ assert.doesNotMatch(html,/src="(?:steam|catalog|links)\.js"/)
  assert.match(source,/aria-keyshortcuts="\/"/)
  assert.match(source,/label for="gameSearch"/)
  assert.match(source,/label for="gameName"/)
@@ -843,6 +957,19 @@ test('Позиция в ряду с переносом строк совпада
  }
  `)
 })
+test('Хеши CSP совпадают со встроенными скриптами, внешние источники ограничены',()=>{
+ const html=file('public/index.html','utf8')
+ assert.equal(securePage(html),html,'После правки inline-скриптов запусти node scripts/csp.mjs')
+ const policy=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]
+ const scripts=policy.match(/script-src ([^;]+)/)[1]
+ assert.match(scripts,/^'self'( 'sha256-[a-zA-Z0-9+/]+='){3}$/)
+ assert.match(policy,/default-src 'none'/)
+ assert.match(policy,/connect-src 'self' https:\/\/displaycatalog\.mp\.microsoft\.com https:\/\/store\.playstation\.com$/)
+ assert.doesNotMatch(policy,/unsafe-eval|\*/)
+ const yaml=file('render.yaml','utf8')
+ assert.match(yaml,/frame-ancestors 'none'/)
+ assert.match(yaml,/name: Permissions-Policy/)
+})
 test('Render публикует только статические файлы без окружения',()=>{
  const yaml=file('render.yaml','utf8')
  assert.match(yaml,/runtime: static/)
@@ -921,6 +1048,23 @@ test('Metascore и оценка игроков подписаны раздель
 const gameFixture={id:99999991,name:'Fixture',item_type:0,type:0,success:1,visible:true,tagids:[19,1743,3859],
  basic_info:{short_description:'Краткое описание'},assets:{library_capsule:'a'.repeat(40)+'/library_capsule.jpg'},
  release:{steam_release_date:1672531200}}
+test('Повреждённые записи магазинов не мешают добавить и сохранить остальные игры',async()=>{
+ const code='ABCDEFGHIJKL'
+ const c=client(true,{fetch:async url=>{
+   if(url.includes('autosuggest'))return Response.json({Results:[null,{Products:[null,{ProductId:code,Type:'Game'}]}]})
+   if(url.includes('displaycatalog'))return Response.json({Products:[null,{ProductId:code,ProductType:'Game',
+     LocalizedProperties:[null,{ProductTitle:'Игра',Images:[{ImagePurpose:'Poster',Uri:123}]}],MarketProperties:[{OriginalReleaseDate:'unknown'}]}]})
+   if(url.includes('catalog/steam'))return Response.json({response:{store_items:[null,{...gameFixture,name:{}},
+     {...gameFixture,name:'  '},{...gameFixture,tagids:null,basic_info:{short_description:42}}]}})
+   throw Error('offline')
+ }})
+ const games=await c.discover('Fixture',new AbortController().signal,true)
+ assert.equal(games.length,2)
+ const b=c.emptyBoard('points')
+ b.items=games.map(g=>c.savedItem(g,'9'))
+ assert.ok(c.persist(b))
+ assert.equal(c.loadBoard(b.id).items.length,2)
+})
 test('Новые релизы Steam работают без Microsoft, жанр и данные переживают экспорт и перезапуск',async()=>{
  const c=client(true,{fetch:async(url,params)=>{
   if(url.startsWith('https://'))throw Error('offline')
