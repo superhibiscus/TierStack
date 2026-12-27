@@ -28,37 +28,79 @@
 </head>
 <body>
   <div id="launch" aria-hidden="true" inert>
-    <svg viewBox="-4 -5 48 48" width="0" height="0" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg class="ripple" viewBox="-500 -85 1000 170" width="0" height="0" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="waveLight" y2="0">
+          <stop stop-color="var(--silver)" stop-opacity=".04"/>
+          <stop offset=".13" stop-color="var(--lit)" stop-opacity=".84"/>
+          <stop offset=".34" stop-color="var(--silver)" stop-opacity=".18"/>
+          <stop offset=".5" stop-color="var(--edge)" stop-opacity="0"/>
+          <stop offset=".66" stop-color="var(--silver)" stop-opacity=".18"/>
+          <stop offset=".87" stop-color="var(--lit)" stop-opacity=".84"/>
+          <stop offset="1" stop-color="var(--silver)" stop-opacity=".04"/>
+        </linearGradient>
+        <radialGradient id="waveGlass">
+          <stop offset=".72" stop-color="var(--glow)" stop-opacity="0"/>
+          <stop offset=".93" stop-color="var(--glow)" stop-opacity=".05"/>
+          <stop offset=".985" stop-color="var(--glow)" stop-opacity=".23"/>
+          <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse rx="496" ry="80" fill="url(#waveGlass)"/>
+      <g stroke="url(#waveLight)">
+        <ellipse rx="491" ry="79" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="459" ry="71" vector-effect="non-scaling-stroke" opacity=".32"/>
+        <ellipse rx="428" ry="65" vector-effect="non-scaling-stroke" opacity=".14"/>
+      </g>
+    </svg>
+    <svg class="emblem" viewBox="-4 -5 48 48" width="0" height="0" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <path id="crown" d="M18.8 2.4a2.7 2.7 0 0 1 2.4 0l17.3 8.5a.7.7 0 0 1 0 1.25l-6.7 3.3L24 11.6v21.8l-4 2-4-2V11.6l-7.8 3.85-6.7-3.3a.7.7 0 0 1 0-1.25Z"/>
         <path id="wing" d="m1.5 16 11.3 5.55v8L2.6 24.5a2 2 0 0 1-1.1-1.8Z"/>
-        <linearGradient id="platinum" x1=".35" y1="0" x2=".64" y2="1">
+        <linearGradient id="platinum" x1=".2" y1=".07" x2=".68" y2="1">
           <stop stop-color="var(--lit)"/>
-          <stop offset=".36" stop-color="var(--silver)"/>
-          <stop offset=".57" stop-color="var(--lit)"/>
-          <stop offset="1" stop-color="var(--edge)"/>
-        </linearGradient>
-        <linearGradient id="facet" x1="0" y1="0" x2=".45" y2="1">
-          <stop stop-color="var(--silver)"/>
-          <stop offset=".62" stop-color="var(--edge)"/>
+          <stop offset=".24" stop-color="var(--silver)"/>
+          <stop offset=".425" stop-color="var(--edge)"/>
+          <stop offset=".45" stop-color="var(--silver)"/>
+          <stop offset=".68" stop-color="var(--lit)"/>
           <stop offset="1" stop-color="var(--silver)"/>
+        </linearGradient>
+        <linearGradient id="facet" x1=".1" y1="0" x2=".73" y2="1">
+          <stop stop-color="var(--lit)"/>
+          <stop offset=".33" stop-color="var(--silver)"/>
+          <stop offset=".8" stop-color="var(--edge)"/>
+          <stop offset="1" stop-color="var(--silver)"/>
+        </linearGradient>
+        <linearGradient id="bevel" x2="1" y2="0">
+          <stop stop-color="var(--edge)"/>
+          <stop offset=".49" stop-color="var(--silver)"/>
+          <stop offset=".51" stop-color="var(--edge)"/>
+          <stop offset="1" stop-color="var(--lit)"/>
         </linearGradient>
         <linearGradient id="glint">
           <stop stop-color="white" stop-opacity="0"/>
-          <stop offset=".45" stop-color="white" stop-opacity=".18"/>
+          <stop offset=".36" stop-color="#b3d5ff" stop-opacity=".24"/>
+          <stop offset=".53" stop-color="white" stop-opacity=".38"/>
           <stop offset=".62" stop-color="white"/>
           <stop offset="1" stop-color="white" stop-opacity="0"/>
         </linearGradient>
+        <radialGradient id="catchlight">
+          <stop stop-color="#fff"/>
+          <stop offset=".2" stop-color="#eff8ff" stop-opacity=".82"/>
+          <stop offset="1" stop-color="#a1cfff" stop-opacity="0"/>
+        </radialGradient>
         <clipPath id="silhouette">
           <use href="#crown"/><use href="#wing"/><use href="#wing" transform="translate(40) scale(-1 1)"/>
         </clipPath>
         <g id="facetShape">
+          <use href="#wing" y=".87" fill="url(#bevel)"/>
           <use href="#wing" fill="url(#facet)" stroke="var(--silver)" stroke-width=".2"/>
           <path d="M1.65 16.3 12.6 21.7v.46L1.65 16.8Z" fill="var(--lit)"/>
         </g>
       </defs>
-      <g class="assemble">
+      <g>
         <g class="piece">
+          <use href="#crown" y=".91" fill="url(#bevel)"/>
           <use href="#crown" fill="url(#platinum)" stroke="var(--silver)" stroke-width=".18"/>
           <path d="M1.3 11.55 20 2.4l18.7 9.15-6.9 3.9L20 9.6 8.2 15.45Z" fill="var(--lit)" opacity=".32"/>
           <path d="M20 9.6 24 11.6v21.8l-4 2Z" fill="#141728" opacity=".19"/>
@@ -71,8 +113,14 @@
         <g clip-path="url(#silhouette)">
           <g class="sweep"><rect width="17" height="45" y="-3" transform="skewX(-19)" fill="url(#glint)"/></g>
         </g>
+        <g class="catchlight" fill="url(#catchlight)">
+          <circle r="3.6" opacity=".56"/>
+          <ellipse rx="9" ry=".44"/>
+          <circle r=".46" fill="#fff"/>
+        </g>
       </g>
     </svg>
+    <div class="wordmark"><span>TierStack</span></div>
   </div>
   <script id="playIntro">
     // The mark is decorative. First input always belongs to the page underneath.

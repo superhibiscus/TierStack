@@ -171,79 +171,119 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
  .intro p{margin:12px 0 16px}
 }
 
-/* One short logo assembly, independent of catalogue or network readiness. */
+/* Run the opening mark on its own timeline, independent of the catalogue.
+   The light leaves the lower point of the emblem as its two wings settle. */
 #launch{display:none}
 @media (prefers-reduced-motion:no-preference){
- body[data-intro]{--run:.98s}
- body[data-intro=quick]{--run:.39s}
+ body[data-intro]{--run:1.45s}
+ body[data-intro=quick]{--run:1.2s}
  [data-intro] #launch{
-  --lit:#fff;--silver:#c4cbd9;--edge:#727c92;--glow:#adbffd;
+  --lit:#fff;--silver:#c3cede;--edge:#65728a;--glow:#a3bcf6;
+  --size:clamp(110px,18vmin,172px);
+  --origin:calc(50% + var(--size) * .17);
   display:grid;place-items:center;position:fixed;inset:0;z-index:90;pointer-events:none;
-  background:var(--bg);isolation:isolate;opacity:0;
+  background:var(--bg);isolation:isolate;opacity:0;overflow:hidden;
   animation:launchFade var(--run) linear both
  }
  [data-theme=light] #launch{
-  --lit:#14151b;--silver:#343745;--edge:#747d94;--glow:#8295cb
+  --lit:#101116;--silver:#313847;--edge:#8490a6;--glow:#8197c6
  }
  #launch::before,#launch::after{
   content:'';position:absolute;pointer-events:none;
   background:radial-gradient(closest-side,var(--glow),transparent);opacity:0
  }
  #launch::before{
-  width:min(760px,130vw);height:min(640px,95vh);
+  width:min(940px,155vw);height:min(740px,94vh);
   animation:launchLight var(--run) ease-in-out both
  }
  #launch::after{
-  width:clamp(118px,22vmin,191px);height:11px;top:calc(50% + clamp(57px,9.5vmin,87px));
+  width:calc(var(--size) * 2.45);height:8px;top:var(--origin);
   animation:launchReflection var(--run) ease-in-out both
  }
- #launch svg{position:relative;width:clamp(102px,17vmin,158px);height:auto;overflow:visible}
- #launch .assemble{transform-origin:50% 50%;animation:launchMark var(--run) var(--ease) both}
- #launch .piece{
-  --x:0px;--y:-18px;
-  animation:launchAssemble calc(var(--run) * .43) cubic-bezier(.38,.14,.18,1) both
+ #launch .ripple{
+  position:absolute;top:var(--origin);width:clamp(760px,100vw,1580px);height:auto;
+  mask-image:linear-gradient(90deg,#000 26%,transparent 46% 54%,#000 74%);
+  animation:launchRipple var(--run) linear both
  }
- #launch .leftFacet{--x:-19px;--y:10px;animation-delay:calc(var(--run) * .07)}
- #launch .rightFacet{--x:19px;--y:10px;animation-delay:calc(var(--run) * .11)}
+ #launch .emblem{
+  position:relative;top:calc(var(--size) * -.2);width:var(--size);height:auto;overflow:visible;
+  animation:launchMark var(--run) var(--ease) both
+ }
+ #launch .piece{
+  --x:0px;--y:-18px;--tilt:0deg;--width:.96;
+  transform-box:fill-box;transform-origin:center;
+  animation:launchAssemble calc(var(--run) * .39) cubic-bezier(.4,.14,.22,1) both
+ }
+ #launch .leftFacet{--x:-26px;--y:9px;--tilt:-27deg;--width:.4;animation-delay:calc(var(--run) * .035)}
+ #launch .rightFacet{--x:26px;--y:9px;--tilt:27deg;--width:.4;animation-delay:calc(var(--run) * .055)}
  #launch .sweep{animation:launchSheen var(--run) linear both}
  [data-theme=light] #launch .sweep{opacity:.42}
+ #launch .catchlight{animation:launchGlint var(--run) linear both}
+ #launch .wordmark{
+  position:absolute;top:calc(50% + var(--size) * .28);overflow:hidden;
+  font:570 calc(var(--size) * .215)/1.3 var(--display);letter-spacing:-.043em
+ }
+ #launch .wordmark span{
+  display:block;padding-inline:.06em;
+  background:linear-gradient(175deg,var(--lit) 35%,var(--silver) 86%,var(--edge));
+  color:transparent;background-clip:text;-webkit-background-clip:text;
+  animation:launchName var(--run) var(--ease) both
+ }
  [data-intro] .intro h1{animation:launchTitle var(--run) var(--ease) both}
  [data-intro] .intro p,[data-intro] .ctas{animation:launchActions var(--run) var(--ease) both}
 }
 @keyframes launchFade{
- 0%,58%{opacity:1}95%,100%{opacity:0}
+ 0%,66%{opacity:1}96%,100%{opacity:0}
 }
 @keyframes launchAssemble{
- from{opacity:0;transform:translate(var(--x),var(--y))}
- 27%{opacity:.95}
- 82%{opacity:1;transform:translate(calc(var(--x) * -.02),calc(var(--y) * -.02))}
+ from{opacity:0;transform:translate(var(--x),var(--y)) skewY(var(--tilt)) scaleX(var(--width))}
+ 28%{opacity:.95}
+ 84%{opacity:1;transform:translate(calc(var(--x) * -.016),calc(var(--y) * -.016))}
  to{opacity:1;transform:none}
 }
 @keyframes launchSheen{
- 0%,40%{transform:translateX(-21px)}
- 72%,100%{transform:translateX(56px)}
+ 0%,37%{transform:translateX(-22px)}
+ 69%,100%{transform:translateX(56px)}
+}
+/* Trace the bevel at the same rate as the diagonal reflection. */
+@keyframes launchGlint{
+ 0%,44%{opacity:0;transform:translate(1.5px,11.5px)}
+ 50%{opacity:1;transform:translate(20px,2.4px)}
+ 59%,100%{opacity:0;transform:translate(38.5px,11.5px)}
 }
 @keyframes launchMark{
- 0%{transform:scale(.92)}
- 54%,63%{opacity:1;transform:none}
- 77%,100%{opacity:0;transform:scale(1.08) translateY(-1.5px)}
+ 0%{transform:translateY(12%) scale(.85)}
+ 39%,68%{opacity:1;transform:none}
+ 81%,100%{opacity:0;transform:translateY(-10%) scale(1.055)}
+}
+@keyframes launchName{
+ 0%,34%{opacity:0;transform:translateY(-72%) scaleX(.93)}
+ 54%,67%{opacity:1;transform:none}
+ 78%,100%{opacity:0;transform:translateY(-36%)}
 }
 @keyframes launchLight{
- from{opacity:.025;transform:scale(.63)}
- 56%{opacity:.12}
- to{opacity:0;transform:scale(1.13)}
+ from{opacity:.025;transform:scale(.62)}
+ 44%{opacity:.155}
+ to{opacity:0;transform:scale(1.15)}
 }
 @keyframes launchReflection{
- 0%,17%{opacity:0;transform:scaleX(.25)}
- 51%{opacity:.27;transform:scaleX(.81)}
- 81%,100%{opacity:0;transform:scaleX(1.22)}
+ 0%,30%{opacity:0;transform:translateY(-50%) scaleX(.05)}
+ 41%{opacity:.62;transform:translateY(-50%) scaleX(.48)}
+ 65%{opacity:.12;transform:translateY(-50%) scaleX(.8)}
+ 80%,100%{opacity:0;transform:translateY(-50%) scaleX(1)}
+}
+@keyframes launchRipple{
+ 0%,34%{opacity:0;transform:translateY(-50%) scale(.06,.018)}
+ 44%{opacity:.7;transform:translateY(-50%) scale(.33,.22)}
+ 62%{opacity:.44;transform:translateY(-50%) scale(.78,.72)}
+ 86%,100%{opacity:0;transform:translateY(-50%) scale(1.34,1.42)}
 }
 @keyframes launchTitle{
- 0%,71%{opacity:0;transform:translateY(12px)}
+ 0%,75%{opacity:0;transform:translateY(12px)}
  to{opacity:1;transform:none}
 }
 @keyframes launchActions{
- 0%,76%{opacity:0}
+ 0%,79%{opacity:0}
  to{opacity:1}
 }
 
