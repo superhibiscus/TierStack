@@ -14,6 +14,7 @@ const statusMeta={
 }
 const shelfTitle=id=>statusMeta[id]?.label||id
 const paths={
+ captions:'M4 5h16M4 10h16M4 15h11M4 20h8',
  playing:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4Z',
  dropped:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9h6v6H9Z',
  folder:'M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 2h18',
@@ -64,7 +65,7 @@ function toast(text){
 function popup(kind,title,html){
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
- modal.className=kind==='game'?'gameDialog':kind==='stats'?'statsDialog':''
+ modal.className=({game:'gameDialog',stats:'statsDialog',captions:'captionsDialog'})[kind]||''
  const heading=`<h2 tabindex="-1" id="modalTitle">${esc(title)}</h2>`
  const content=typeof html==='function'?html(heading):heading+html
  const close=circle('close','close','Закрыть','id="dismiss"')
@@ -109,7 +110,12 @@ function shelfSwitches(list){
     <input type="checkbox" role="switch" name="shelf" value="${id}" ${list?.statuses?.includes(id)?'checked':''}>
    </label>`
  }).join('')
- return `<fieldset class="shelfOptions"><legend>Дополнительные полки</legend><div>${switches}</div></fieldset>`
+ const captions=list?`<label class="shelfSwitch captionSwitch">
+   ${icon('captions',21)}Подписи к оценкам
+   <input type="checkbox" role="switch" id="showCaptions" aria-controls="editCaptions" ${list.showCaptions?'checked':''}>
+ </label>
+ <button class="editCaptions" id="editCaptions" data-action="captions" ${list.showCaptions?'':'hidden'}>Изменить подписи ${icon('next',16)}</button>`:''
+ return `<fieldset class="shelfOptions"><legend>${list?'Вид полок':'Дополнительные полки'}</legend><div>${switches}${captions}</div></fieldset>`
 }
 function choose(){
  selected=''
@@ -372,7 +378,7 @@ function shelfMarkup(id,index,scaleSize){
  const title=shelfTitle(id)
  const label=status?icon(id,23)+`<strong>${title}</strong>`:title
  return `<div class="shelf drop${status?' statusShelf':''}" role="group" aria-label="Полка ${title}" data-rank="${id}" style="--tone:${status?.color||tone(index,scaleSize)}">
-   <div class="rank" aria-hidden="true">${label}<small></small></div><div class="lane"></div></div>`
+   <div class="rank" aria-hidden="true">${label}<small></small>${status?'':'<span class="rankCaption"></span>'}</div><div class="lane"></div></div>`
 }
 // Keep cover nodes even when adding or removing optional shelves.
 function drawBoard(){
@@ -412,11 +418,14 @@ function drawBoard(){
    oldCards.delete(item.id)
  }
  for(const node of oldCards.values())node.remove()
+ shelves.classList.toggle('captioned',ranks(board).some(id=>rankCaption(board,id)))
  for(const shelf of $$('.shelf')){
-   const n=cursors.get(shelf.dataset.rank)||0
+   const id=shelf.dataset.rank,n=cursors.get(id)||0
    const total=n?count(n):''
    shelf.querySelector('.rank small').textContent=total
-   shelf.setAttribute('aria-label','Полка '+shelfTitle(shelf.dataset.rank)+(total?' · '+total:''))
+   const caption=rankCaption(board,id)
+   if(!statusMeta[id])shelf.querySelector('.rankCaption').textContent=caption
+   shelf.setAttribute('aria-label',['Полка '+shelfTitle(id),total,caption].filter(Boolean).join(' · '))
  }
  if(!board.readonly){
    const n=cursors.get(null)||0
@@ -673,8 +682,10 @@ function rating(){
    ${btn('later','Позже','','glass',position<peers.length-1?'':'disabled')}</div>`:''
  const option=(id,i)=>{
    const meta=statusMeta[id],active=item.rank===id
+   const label=rankCaption(board,id)
+   const hint=label?` title="${esc(label)}" aria-label="${id} · ${esc(label)}"`:''
    return btn('rank',shelfTitle(id),meta?id:'',active?'on':'',
-     `data-rank="${id}" aria-pressed="${active}" style="--tone:${meta?.color||tone(i,levels.length)}"`)
+     `data-rank="${id}" aria-pressed="${active}" style="--tone:${meta?.color||tone(i,levels.length)}"${hint}`)
  }
  const extra=board.statuses?.length?`<div class="statusChoices" role="group" aria-label="Статус игры">${board.statuses.map(option).join('')}</div>`:''
  const completion=levels.includes(item.rank)?`<label class="shelfSwitch completion">Игра пройдена
@@ -919,7 +930,15 @@ modal.addEventListener('change',({target})=>{
    drawStats(board)
    return
  }
- if(modalState!=='manage'||!target.matches('.shelfSwitch input')||board.readonly)return
+ if(modalState!=='manage'||board.readonly)return
+ if(target.id==='showCaptions'){
+   board.showCaptions=target.checked
+   $('#editCaptions').hidden=!board.showCaptions
+   persist(board)
+   drawBoard()
+   return
+ }
+ if(!target.matches('input[name=shelf]'))return
  const id=target.value
  if(!target.checked&&board.items.some(i=>i.rank===id)){
    popup('disableShelf',`Отключить «${shelfTitle(id)}»?`,`
@@ -938,6 +957,25 @@ function manage(){
  </div>
  ${fileControls()}
  ${btn('delete','Удалить тир-лист','trash','text danger full',attr(board.id))}`)
+}
+function editCaptions(){
+ if(!board.showCaptions||board.readonly)return
+ const levels=ranks(board)
+ const fields=levels.map((id,i)=>`<label class="captionField" style="--tone:${tone(i,levels.length)}">
+  <span>${id}</span>
+  <input type="text" data-level="${id}" maxlength="${captionLimit}" aria-label="Подпись к оценке ${id}" placeholder="Без подписи" value="${esc(rankCaption(board,id))}">
+ </label>`).join('')
+ popup('captions','Подписи к оценкам',`<p class="captionHint">До ${captionLimit} символов. Оставь поле пустым, чтобы скрыть подпись.</p>
+  <div class="captionFields">${fields}</div>
+  <div class="actions">${btn('resetCaptions','По умолчанию','reset','text')}${btn('saveCaptions','Готово','','primary')}</div>`)
+}
+function saveCaptions(){
+ if(modalState!=='captions'||board.readonly)return
+ board.captions=Object.fromEntries($$('.captionField input').map(el=>[el.dataset.level,cleanCaption(el.value)]))
+ persist(board)
+ drawBoard()
+ manage()
+ $('#editCaptions').focus({preventScroll:true})
 }
 function rename(){
  popup('rename','Название тир-листа',`<div class="field"><input id="newTitle" value="${esc(board.title)}" maxlength="72" aria-labelledby="modalTitle" aria-describedby="nameError"></div><p class="error" id="nameError" role="alert"></p>${btn('renamed','Готово','','primary full')}`)
@@ -999,6 +1037,14 @@ async function act(button){
    case 'lists':return showLists()
    case 'aboutChart':return aboutChart()
    case 'stats':return showStats(board)
+   case 'genres':{
+     const extra=$('#moreGenres')
+     extra.hidden=!extra.hidden
+     button.setAttribute('aria-expanded',String(!extra.hidden))
+     if(!extra.hidden)extra.querySelector('summary').focus({preventScroll:true})
+     else button.scrollIntoView({block:'nearest'})
+     return
+   }
    case 'open':return openList(id)
    case 'add':return add([id],button)
    case 'custom':return customGame()
@@ -1028,6 +1074,11 @@ async function act(button){
      board.title=$('#newTitle').value.trim();persist(board)
      updateTitle();return closeModal()
    case 'manage':return manage()
+   case 'captions':return editCaptions()
+   case 'resetCaptions':
+     for(const el of $$('.captionField input'))el.value=defaultCaptions[el.dataset.level]
+     return
+   case 'saveCaptions':return saveCaptions()
    case 'disableShelf':
      if(modalState!=='disableShelf'||board.readonly)return
      applyShelf(id,false)
@@ -1065,6 +1116,12 @@ document.addEventListener('click',event=>{
  })
 })
 modal.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing&&e.target.matches('.captionField input')){
+   e.preventDefault()
+   const next=e.target.closest('label').nextElementSibling
+   if(next)next.querySelector('input').select()
+   else saveCaptions()
+ }
  if(e.key==='Enter'&&e.target.matches('#newTitle,#gameName,#gameYear'))modal.querySelector('.primary').click()
 })
 window.addEventListener('hashchange',route)

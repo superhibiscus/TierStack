@@ -41,6 +41,15 @@ const escapeHTML=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;',
 const base64url=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')
 const rand=n=>base64url(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))))
 const ranks=b=>b.mode==='ranks'?['S','A','B','C','D','F']:['10','9','8','7','6','5','4','3','2','1']
+const captionLimit=24
+const defaultCaptions={
+  10:'Шедевр',9:'Великолепно',8:'Отлично',7:'Хорошо',6:'Неплохо',
+  5:'Средне',4:'Слабовато',3:'Плохо',2:'Ужасно',1:'Провал',
+  S:'Шедевр',A:'Отлично',B:'Хорошо',C:'Неплохо',D:'Слабо',F:'Провал'
+}
+const cleanCaption=s=>s.trim().replace(/\s+/g,' ')
+// A deliberately empty label hides the caption for just this rank.
+const rankCaption=(b,id)=>b.showCaptions&&Object.hasOwn(defaultCaptions,id)?b.captions?.[id]??defaultCaptions[id]:''
 // A card occupies one shelf. Statuses are optional destinations outside the rating scale.
 const statusIds=['playing','dropped']
 const shelfIds=b=>[...ranks(b),...(b.statuses||[])]
@@ -203,7 +212,20 @@ function cleanBoard(input){
     }
     return row
   })
-  return {mode:input.mode,title:input.title.trim(),items,...(enabled.length?{statuses:enabled}:{})}
+  const cleaned={mode:input.mode,title:input.title.trim(),items,...(enabled.length?{statuses:enabled}:{})}
+  if(input.showCaptions===true)cleaned.showCaptions=true
+  if(input.captions!==undefined){
+    const captions=input.captions
+    requireValue(captions&&typeof captions==='object'&&!Array.isArray(captions))
+    const overrides={}
+    for(const [rank,value] of Object.entries(captions)){
+      requireValue(scale.includes(rank)&&typeof value==='string'&&value.length<=captionLimit)
+      const label=cleanCaption(value)
+      if(label!==defaultCaptions[rank])overrides[rank]=label
+    }
+    if(Object.keys(overrides).length)cleaned.captions=overrides
+  }
+  return cleaned
 }
 // Keep unsaved edits accessible while navigating within this tab.
 const drafts=new Map()
@@ -287,9 +309,9 @@ function parseBackup(text){
   return {...emptyBoard(data.mode),...cleanBoard(data)}
 }
 
-// The URL fragment omits the private tray and completion flags.
+// The URL fragment omits the private tray, completion flags and hidden captions.
 async function boardLink(b){
-  const {title,mode,items,statuses}=cleanBoard(b)
+  const {title,mode,items,statuses,showCaptions,captions}=cleanBoard(b)
   const placed=items.filter(i=>i.rank!==null).map(({unfinished,...i})=>{
     if(byId.has(i.id))return [i.id,i.rank]
     // A public link carries only small metadata. Fetch missing details by ID.
@@ -297,7 +319,8 @@ async function boardLink(b){
     return i
   })
   const data=[b.id,mode,title,placed]
-  if(statuses)data.push(statuses)
+  if(statuses||showCaptions)data.push(statuses||[])
+  if(showCaptions)data.push(captions||{})
   const text=JSON.stringify(data)
   let bytes=new TextEncoder().encode(text),kind='j'
   if(typeof CompressionStream!=='undefined'){
@@ -328,11 +351,11 @@ async function readLink(value){
     bytes=await new Blob(parts).arrayBuffer()
   }
   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-  requireValue(Array.isArray(data) && (data.length===4||data.length===5))
-  const [id,mode,title,rows,statuses]=data
+  requireValue(Array.isArray(data) && data.length>=4 && data.length<=6)
+  const [id,mode,title,rows,statuses,captions]=data
   requireValue(boardId(id) && Array.isArray(rows) && rows.length<=maxGames)
   const items=rows.map(row=>Array.isArray(row)?{id:row[0],rank:row[1],genre:row[2]}:row)
-  const b=cleanBoard({mode,title,items,statuses})
+  const b=cleanBoard({mode,title,items,statuses,showCaptions:data.length===6,captions})
   requireValue(b.items.every(i=>i.rank!==null))
   return {...b,id,readonly:true}
 }

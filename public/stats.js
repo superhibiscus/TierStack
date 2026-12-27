@@ -63,29 +63,59 @@ function drawStats(list){
  chart.innerHTML=html
  chart.lastMarkup=html
 }
-function genreDetails(row,index,total){
+function genreDetails(row,total){
  const games=row.games.map(g=>`<li><span>${esc(g.name)}${g.year?` <small>${esc(g.year)}</small>`:''}</span><b>${esc(g.rank)}</b></li>`).join('')
  return `<details class="genreRow">
-   <summary><span><span>${esc(row.label)}</span> <small>${count(row.size)}</small></span><b>${percent(row.size,total)}</b>
-    <i aria-hidden="true"><i style="background:${chartColor(row,index)};width:${100*row.size/total}%"></i></i>${icon('down',17)}
+   <summary><span>${esc(row.label)} <small aria-hidden="true">${row.size}</small><span class="sr">${count(row.size)}</span></span>
+    <i aria-hidden="true"><i style="width:${100*row.size/total}%"></i></i>
+    <b>${percent(row.size,total)}</b>${icon('down',16)}
    </summary><ul>${games}</ul>
  </details>`
+}
+function genreBreakdown(data){
+ if(!data.finished)return `<p class="statsEmpty">Здесь появятся жанры, когда ты отметишь первую игру пройденной.</p>`
+ const rows=data.rows.map(row=>genreDetails(row,data.finished))
+ const limit=5
+ const more=rows.length>limit?`<div id="moreGenres" hidden>${rows.slice(limit).join('')}</div>
+   <button class="moreGenres" data-action="genres" aria-expanded="false" aria-controls="moreGenres">
+    <span>Все жанры · ${rows.length}</span><span>Свернуть</span>${icon('down',16)}
+   </button>`:''
+ return `${rows.slice(0,limit).join('')}${more}
+   <p class="statsNote">${data.average!==null?'Доли жанров и средний балл рассчитаны':'Доли жанров рассчитаны'} по пройденным играм.</p>`
+}
+function progressBreakdown(data){
+ const rows=[
+  ['Пройдено',data.finished,'var(--slice1)'],
+  [shelfTitle('playing'),data.playing,'var(--slice0)'],
+  [shelfTitle('dropped'),data.dropped,'var(--slice2)'],
+  ['Оценено до финала',data.unfinished,'var(--slice3)'],
+  ['Без оценки',data.unrated,'var(--others)']
+ ].filter(([,n])=>n)
+ return `<div class="progressTrack" aria-hidden="true">
+    ${rows.map(([,n,color])=>`<i style="flex:${n};background:${color}"></i>`).join('')}
+  </div>
+  <ul class="progressRows">${rows.map(([label,n,color])=>`<li>
+   <i style="background:${color}"></i><span>${label}</span><small>${count(n)}</small><b>${percent(n,data.total)}</b>
+  </li>`).join('')}</ul>
+  <p class="statsNote">Если оценил игру до финала, отключи «Игра пройдена» в её карточке.</p>`
 }
 function showStats(list){
  if(!list||list.readonly)return
  const data=boardStats(list)
  const facts=[['Всего игр',data.total],['Пройдено',data.finished]]
  if(data.average!==null)facts.push(['Средний балл',statNumber.format(data.average)])
- const other=[['Без оценки',data.unrated],['Не пройдены',data.unfinished],
-   ...(list.statuses||[]).map(id=>[shelfTitle(id),data[id]])]
- const breakdown=data.rows.map((row,index)=>genreDetails(row,index,data.finished)).join('')
- popup('stats','Статистика',`<div class="statsDetails" role="region" aria-label="Показатели и жанры" tabindex="0">
-   <div class="statsTotals">
-    <dl>${facts.map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>
-    ${data.finished<data.total?`<div class="otherTotals">${other.filter(([,n])=>n).map(([label,n])=>`<span>${label} <b>${n}</b></span>`).join('')}</div>`:''}
-   </div>
-   <h3>Жанры пройденных игр</h3>
-   ${breakdown||'<p class="statsEmpty">Пока нет пройденных игр.</p>'}
-   <p class="statsNote">${data.average!==null?'Доли жанров и средний балл считаются':'Доли жанров считаются'} только по пройденным играм. Каждая учитывается в одном жанре. Если ты поставил оценку до финала, отключи «Игра пройдена» в карточке.</p>
+ const views=data.total?`<div class="statsSwitch" role="group" aria-label="Раздел статистики">
+   <label><input class="sr" type="radio" name="statsView" aria-controls="byGenre" ${data.finished?'checked':''}>Жанры</label>
+   <label><input class="sr" type="radio" name="statsView" aria-controls="byProgress" ${data.finished?'':'checked'}>Прогресс</label>
+  </div>
+  <div id="byGenre">${genreBreakdown(data)}</div>
+  <div id="byProgress">${progressBreakdown(data)}</div>`:
+  '<p class="statsEmpty">Добавь игры и поставь первую оценку, чтобы увидеть статистику.</p>'
+ modal.style.removeProperty('--statsHeight')
+ popup('stats','Статистика',`<div class="statsDetails" role="region" aria-label="Показатели тир-листа" tabindex="0">
+   <dl>${facts.map(([label,n])=>`<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>
+   ${views}
  </div>`)
+ // Anchor the switch to its opening position as the user expands or changes views.
+ modal.style.setProperty('--statsHeight',modal.offsetHeight+'px')
 }

@@ -11,7 +11,7 @@ function client(compress=true,globals={}){
  return runInNewContext(code+`
  function showSync(){}
  const location={href:'https://app.test/?tracking=1#/private'}
- globalThis.returnValue={searchPlayStation,playStationDescription,psProducts,bannerURL,steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
+ globalThis.returnValue={rankCaption,searchPlayStation,playStationDescription,psProducts,bannerURL,steamGenre,discover,lookupScore,restoreMetadata,savedItem,steamLeaders,steamFeed,steamSnapshot,chartPeriod,emptyBoard,cleanBoard,readLink,boardLink,savedBoards,persist,ranks,shelfIds,toggleShelf,catalog,allGames,localSearch,byId,entry,mergeStoreResults,platforms,catalogId,coverURL,loadBoard,deleteBoard,backupName,backupJSON,parseBackup,copyTitle,localStorage}
  `,{crypto,btoa,atob,TextDecoder,TextEncoder,Blob,Response,localStorage,...(compress?{CompressionStream,DecompressionStream}:{}),AbortController,AbortSignal,setTimeout,clearTimeout,...globals})
 }
 test('Русский и английский поиск, отдельные релизы, все обложки',()=>{
@@ -229,6 +229,47 @@ for(const mode of ['points','ranks'])test('Независимые полки, п
  assert.ok(b.items.every(i=>i.rank===null))
  assert.equal('statuses' in c.cleanBoard(b),false)
 })
+for(const mode of ['points','ranks'])test('Подписи полок сохраняются отдельно для списка, скрытые не попадают в ссылку · '+mode,async()=>{
+ const c=client(mode==='points'),b=c.emptyBoard(mode)
+ const [first,second,third]=c.ranks(b)
+ const share=async()=>c.readLink((await c.boardLink(b)).split('#/')[1])
+ b.items=[{id:'620',rank:first}]
+ assert.equal(c.rankCaption(b,first),'')
+ assert.equal(c.rankCaption(await share(),first),'')
+ b.showCaptions=true
+ assert.equal(c.rankCaption(await share(),first),'Шедевр')
+ b.captions={[first]:' Мой   фаворит ',[second]:''}
+ c.toggleShelf(b,'playing',true)
+ assert.ok(c.persist(b))
+ const guest=await share()
+ assert.ok(guest.readonly)
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b)),guest]){
+   assert.equal(c.rankCaption(copy,first),'Мой фаворит')
+   assert.equal(c.rankCaption(copy,second),'')
+   assert.ok(c.rankCaption(copy,third))
+   assert.equal(c.rankCaption(copy,'playing'),'')
+   assert.equal(copy.items[0].rank,first)
+ }
+ b.showCaptions=false
+ assert.ok(c.persist(b))
+ const hidden=await share()
+ assert.equal(hidden.captions,undefined)
+ assert.equal(c.rankCaption(hidden,first),'')
+ for(const copy of [c.loadBoard(b.id),c.parseBackup(c.backupJSON(b))]){
+   assert.equal(c.rankCaption(copy,first),'')
+   copy.showCaptions=true
+   assert.equal(c.rankCaption(copy,first),'Мой фаворит')
+ }
+ assert.equal(c.rankCaption(c.emptyBoard(mode),first),'')
+})
+test('Подписи проверяются при импорте и чтении ссылки',async()=>{
+ const c=client(),b=c.emptyBoard('points')
+ for(const captions of [[],null,42,'Текст',{playing:'Статус'},{A:'Ранг'},{10:3},{7:'я'.repeat(25)}]){
+  assert.throws(()=>c.cleanBoard({...b,captions}))
+  const data=[b.id,b.mode,b.title,[['620','10']],[],captions]
+  await assert.rejects(c.readLink('s1.j'+Buffer.from(JSON.stringify(data)).toString('base64url')))
+ }
+})
 test('Отклоняются неизвестные, повторные и выключенные полки',async()=>{
  const c=client(),b=c.emptyBoard('points')
  for(const statuses of [null,'playing',['other'],['playing','playing'],['1']]){
@@ -351,6 +392,41 @@ function editorTest(body){
  const code=['catalog','steam','api','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\n'+body,globals)
 }
+test('Подписи безопасны в карточке и переносятся по словам при экспорте PNG',()=>{
+ editorTest(`
+ board=emptyBoard('points')
+ dialogGame=byId.get('620')
+ board.items=[{id:dialogGame.id,rank:'10'}]
+ board.showCaptions=true
+ board.captions={10:'<img src="x">'}
+ assert.match(rating(),/10 · &lt;img src=&quot;x&quot;&gt;/)
+ assert.doesNotMatch(rating(),/<img/)
+ assert.equal(rankCaption(board,'9'),'Великолепно')
+ const ctx={measureText:s=>({width:s.length*14})}
+ assert.deepEqual(captionLines(ctx,'Шедевр'),['Шедевр'])
+ assert.deepEqual(captionLines(ctx,'Лучшая игра года'),['Лучшая','игра года'])
+ assert.equal(captionLines(ctx,'😀'.repeat(12)).join(''),'😀'.repeat(12))
+ `)
+})
+test('Статистика показывает пять жанров, остальные и прогресс можно посмотреть отдельно',()=>{
+ editorTest(`
+ const b=emptyBoard('points')
+ const blank=genreBreakdown(boardStats(b))
+ assert.doesNotMatch(blank,/NaN|Infinity|%|moreGenres/)
+ b.items=Array.from({length:8},(_,i)=>({id:'u'+String(i).padStart(11,'0'),name:'Игра '+i,genre:genres[i],rank:'9'}))
+ const html=genreBreakdown(boardStats(b))
+ const [visible,extra]=html.split('<div id="moreGenres" hidden>')
+ assert.equal((visible.match(/<details/g)||[]).length,5)
+ assert.equal((extra.match(/<details/g)||[]).length,3)
+ assert.match(extra,/Все жанры · 8/)
+ b.items.push({id:'620',rank:'playing'},{id:'1091500',rank:null})
+ const progress=progressBreakdown(boardStats(b))
+ assert.match(progress,/Пройдено.+8 игр.+80%/)
+ assert.match(progress,/Прохожу.+1 игра.+10%/)
+ assert.match(progress,/Без оценки.+1 игра.+10%/)
+ assert.doesNotMatch(progress,/Дропнул/)
+ `)
+})
 test('Жанры и средний балл учитывают только пройденные игры текущего списка',()=>{
  editorTest(`
  board=emptyBoard('points')
@@ -373,7 +449,7 @@ test('Жанры и средний балл учитывают только пр
  assert.match(genreChart(info),/50%/)
  const unknown=info.rows.find(row=>row.label==='Без жанра')
  assert.equal(unknown.size,1)
- assert.match(genreDetails(unknown,2,4),/&lt;test&gt;/)
+ assert.match(genreDetails(unknown,4),/&lt;test&gt;/)
  assert.equal(boardStats(emptyBoard('points')).finished,0)
  drawBoard=()=>{}
  move('2050650','9')

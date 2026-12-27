@@ -1,4 +1,13 @@
 'use strict';
+// Keep short labels on one line. For longer ones prefer a word boundary near the middle.
+function captionLines(ctx,label){
+ if(ctx.measureText(label).width<=176)return [label]
+ const chars=Array.from(label)
+ const middle=Math.ceil(chars.length/2)
+ const spaces=chars.map((c,i)=>c===' '?i:-1).filter(i=>Math.abs(i-middle)<=chars.length/4)
+ const split=spaces.sort((a,b)=>Math.abs(a-middle)-Math.abs(b-middle))[0]??middle
+ return [chars.slice(0,split).join(''),chars.slice(split).join('').trim()]
+}
 async function artwork(g){
  for(const url of [...new Set([coverURL(g),...(!offlineFile&&!g.local?[directCover(g)]:[])])]){
   if(!url)continue
@@ -52,7 +61,7 @@ async function exportPNG(b,button){
   let top=166
   for(let ix=0;ix<levels.length;ix++){
     if(ix===scaleSize)top+=gap
-    const height=heights[ix],games=rows[ix],status=statusMeta[levels[ix]]
+    const height=heights[ix],games=rows[ix],status=statusMeta[levels[ix]],caption=rankCaption(snapshot,levels[ix])
     box(56,top,2448,height,30,light?'#eaeaec':'#17171a')
     box(56,top,190,height,30,status?.color||tone(ix,scaleSize))
     if(status){
@@ -63,6 +72,14 @@ async function exportPNG(b,button){
       ctx.stroke(new Path2D(paths[levels[ix]]))
       ctx.restore()
       text(status.label,151,top+height/2+46,32,172,'#19191e','center')
+    }else if(caption){
+      ctx.font='600 25px Onest, Arial, sans-serif'
+      const lines=captionLines(ctx,caption)
+      const baseline=top+height/2-13-(lines.length-1)*15
+      text(levels[ix],151,baseline,games.length?72:62,166,'#19191e','center')
+      if(games.length)text(count(games.length),151,baseline+37,23,172,'#383339','center')
+      ctx.font='600 25px Onest, Arial, sans-serif'
+      lines.forEach((line,i)=>ctx.fillText(line,151,baseline+(games.length?88:52)+i*30,174))
     }else text(levels[ix],151,top+height/2+27,78,160,'#19191e','center')
     for(let o=0;o<games.length;o+=columns){
       await Promise.all(games.slice(o,o+columns).map(async(g,j)=>{
