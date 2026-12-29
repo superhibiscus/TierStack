@@ -455,7 +455,7 @@ summary svg{transition:transform .18s}
  border-radius:2px;overflow:hidden;pointer-events:none
 }
 .toastTrack i{display:block;height:100%;border-radius:inherit;background:var(--grey);transform:scaleX(0);transform-origin:left}
-.toShelves{display:none}
+.toShelves,.searchFab,[data-action=collapse]{display:none}
 #toast.visible{opacity:1;transform:translate(-50%,0)}
 /* Editor */
 .editing{
@@ -631,6 +631,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .rank small{display:none}
  .editing .top{padding:18px 14px}
  #editor{padding:21px 12px 52px}
+ #editor:has(.searchFab){padding-bottom:calc(98px + env(safe-area-inset-bottom))}
  .tools{width:100%;gap:8px}
  .tools [data-action=share]{padding-inline:12px}
  .fileTools{flex:auto}
@@ -641,25 +642,19 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .shelf{min-height:80px;gap:8px;padding:6px}
  .rank{width:48px;font-size:1.4rem}
  .lane .card{width:68px}
- .matches{max-height:min(38dvh,230px)}.result .art{width:32px}
- body:not(.dragging) .inbox.vacant{display:none}
- /* An empty tray doubles as a drop target without shifting the shelves. */
- .dragging .catalogPanel:has(.inbox.vacant){position:relative}
- .dragging aside:has(.inbox.vacant) .lookup{visibility:hidden}
- .dragging .inbox.vacant{position:absolute;inset:10px;border:0;margin:0;padding:0}
- .dragging .inbox.vacant .bar{display:none}
- .dragging .inbox.vacant .tray{margin:0;height:100%;min-height:0;max-height:none}
- .dragging .inbox.vacant .empty{padding:0;font-size:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px}
+ .result .art{width:32px}
+ .tray{max-height:46svh;margin-top:8px}
+ .inbox{margin:0;padding:0;border:none}
+ .inbox .bar{justify-content:flex-start;gap:8px}
+ .inbox.vacant .tray{min-height:0;padding:0}
+ .inbox.vacant .empty{min-height:60px;padding:8px;flex-direction:row;gap:8px;font-size:.84rem}
+ .inbox.vacant .empty svg{width:20px;flex:none}
+ .dragging .inbox.vacant .empty{font-size:0;gap:0}
+ .dragging .inbox.vacant .empty svg{margin-right:8px}
  .dragging .inbox.vacant .empty::after{content:"Снять оценку";color:var(--fg);font-size:.95rem}
- .search{margin:12px 0 0}
- .lookup .bar{flex-wrap:wrap;row-gap:0}
  .toShelves{display:inline-flex;font-size:.85rem;gap:4px;padding-inline:5px;color:var(--grey);margin:-7px 0 -7px auto}
  .toShelves svg{width:15px}
- .lookup.expanded .search{margin-bottom:10px}
- .matches{scroll-padding:6px}
- .tray{max-height:46svh}
  .bar .circle{margin-right:-4px}
- .inbox{margin-top:9px;padding-top:14px}
  .dialogBody{padding:23px}
  h2{font-size:1.47rem}
  #dismiss{top:18px;right:16px}
@@ -686,9 +681,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .tools button[data-action=share]{font-size:.85rem;gap:4px;padding-inline:6px}
  .setting{gap:10px;padding:14px 12px;font-size:.94rem}
 }
-#collapse,.bar .inline{min-height:44px;text-decoration:none}
-#collapse{flex-shrink:0;font-size:.9rem;padding-inline:5px}
-#collapse:focus-visible{outline-offset:0}
+.bar .inline{min-height:44px;text-decoration:none}
 .search{padding-block:3px}
 .matches{padding-inline:3px}
 .tray{padding:5px}
@@ -1045,6 +1038,105 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .hint .inline{display:inline-flex;align-items:center;gap:4px;font-size:.81rem;min-height:44px}
 .hint .inline svg{width:15px;height:15px}
 .hint .inline:hover{color:var(--fg)}
+
+/* Keep the search action clear of the gesture bar and the last shelf. */
+@media(max-width:760px){
+ .skip[data-action=toSearch]{display:none}
+ .searchFab{
+  display:inline-flex;position:fixed;z-index:40;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom));
+  min-height:54px;padding:0 24px;gap:10px;white-space:nowrap;letter-spacing:-.02em;font-weight:580;
+  background:linear-gradient(160deg,#ffffff1c,transparent 58%),#1c1c21db;
+  border:1px solid #ffffff45;box-shadow:inset 0 1px 1px #ffffff36,inset 0 -1px 1px #ffffff08,0 6px 24px #0007,0 2px 6px #0003;
+  backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);
+  transition:transform .22s var(--ease),opacity .16s,translate .22s var(--ease)
+ }
+ [data-theme=light] .searchFab{
+  background:linear-gradient(165deg,#ffffffb3,transparent 65%),#f7f7fbd9;border-color:#16162524;
+  box-shadow:inset 0 1px 1px white,0 6px 24px #15152c24,0 2px 5px #15152c13
+ }
+ .dragging .searchFab,body:has(dialog[open]) .searchFab{pointer-events:none;opacity:0;translate:-50% 10px}
+ body:has(.searchFab) #toast{bottom:calc(82px + env(safe-area-inset-bottom))}
+ .card{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+
+/* The same search field and results live in the sidebar on larger screens. */
+#searchSheet{
+ --foot:max(8px,env(safe-area-inset-bottom));
+ position:fixed;inset:auto 0 calc(var(--keyboard,0px) + var(--foot));margin:0 auto;
+ width:min(540px,100% - 16px);height:clamp(490px,76dvh,650px);
+ max-height:calc(var(--view,100dvh) - var(--foot) - max(10px,env(safe-area-inset-top)));
+ padding:14px 18px 16px;border-radius:30px;overflow:hidden;container-type:size;
+ background:linear-gradient(155deg,var(--shine),transparent 42%),color-mix(in srgb,var(--surface) 96%,transparent);
+ box-shadow:inset 0 1px var(--shine),0 12px 54px #0003;
+ transform-origin:50% 100%
+}
+#searchSheet[open]{display:flex;flex-direction:column;animation:openSheet .31s cubic-bezier(.22,.58,.24,1)}
+@keyframes openSheet{from{transform:translateY(42px) scale(.96);opacity:0}}
+@supports (transition-behavior:allow-discrete) and (overlay:auto){
+ #searchSheet:not([open]){
+  flex-direction:column;opacity:0;transform:translateY(22px) scale(.985);pointer-events:none;
+  transition:opacity .17s,transform .2s,display .2s allow-discrete,overlay .2s allow-discrete
+ }
+ #searchSheet:not([open])::backdrop{
+  opacity:0;transition:opacity .2s,display .2s allow-discrete,overlay .2s allow-discrete
+ }
+}
+#searchSheet::backdrop{
+ backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:shadeIn .22s ease-out
+}
+@keyframes shadeIn{from{opacity:0}}
+#searchSheet .lookup,#searchSheet #results{display:flex;flex:1;flex-direction:column;min-height:0}
+#searchSheet .bar{gap:4px;margin-right:-5px}
+#searchSheet .bar .circle{display:inline-flex;margin:0}
+#searchSheet .bar h2{flex:1;font:550 1.1rem/1.35 var(--display);letter-spacing:-.03em}
+#searchSheet .bar [data-action=collapse]{background:var(--soft);color:var(--fg);border:1px solid var(--line)}
+#searchSheet .search{
+ margin:14px 0 4px;flex:none;border-radius:18px;background:var(--soft);
+ min-height:50px;border-color:var(--line)
+}
+#searchSheet .search input{font-size:1rem}
+#searchSheet input::-webkit-search-cancel-button{filter:grayscale(1);padding:3px}
+#searchSheet .search:focus-within{border-color:var(--rim);box-shadow:inset 0 1px var(--shine),0 0 0 2px var(--soft)}
+#searchSheet .hint{flex:none;padding:0 2px;gap:0 4px}
+#searchSheet .matches{
+ min-height:0;flex:1;max-height:none;overscroll-behavior:contain;scroll-padding:5px;
+ mask-image:linear-gradient(to bottom,#000 calc(100% - 11px),transparent);padding-bottom:10px
+}
+#searchSheet .result{padding:7px 4px;gap:12px}
+#searchSheet .result .art{width:37px;border-radius:7px;flex:none}
+#searchSheet .result .marker{width:34px;height:34px}
+@media(hover:none){
+ #searchSheet .result:not(.added):hover:not(:active,:focus-visible) .marker{background:var(--soft);color:var(--fg)}
+}
+#searchSheet .result .meta{min-width:0;overflow-wrap:anywhere}
+#searchSheet .result b{font-size:.98rem}
+#searchSheet .result small{margin-top:3px;color:var(--grey)}
+#searchTray{
+ flex:none;width:100%;margin-top:10px;min-height:54px;padding:6px 14px;gap:9px;
+ border:1px solid var(--rim);border-radius:18px;background:linear-gradient(135deg,var(--shine),transparent),var(--soft)
+}
+#searchTray>svg{margin-left:auto;color:var(--grey)}
+.trayTotal{font-size:.81rem;background:var(--active);padding:2px 7px;border-radius:20px;font-variant-numeric:tabular-nums}
+.trayPreview{display:flex;margin-right:3px}
+.trayPreview .art{width:23px;border-radius:5px;outline:1.5px solid var(--surface)}
+.trayPreview .art+.art{margin-left:-9px}
+.trayPreview .art span{font-size:.48rem;padding:1px}
+@container (height < 395px){
+ .lookup{position:relative}
+ .lookup .bar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #searchSheet .bar [data-action=help]{display:none}
+ .lookup .bar{position:absolute;right:4px;top:2px}
+ #searchSheet .search{margin:0 52px 0 0;min-height:46px}
+ #searchSheet .result{padding-block:5px}
+ #searchSheet .result .art{width:30px}
+ #searchTray{min-height:44px;padding-block:4px;margin-top:5px}
+ #searchTray .art{width:18px}
+}
+@container (height < 245px){
+ #searchTray{display:none}
+ #searchSheet .hint{font-size:.8rem}
+ #searchSheet .chartArchive{display:none}
+}
 #importError:empty{display:none}
 /* A board's genre summary sits below the search and staging area. */
 .statsPanel,.statsDetails{

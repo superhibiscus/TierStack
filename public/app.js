@@ -172,7 +172,7 @@ function altButton(){
 }
 function howItWorks(inEditor=false){
  const steps=[
-   ['search','Найди игру','Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в «Без оценки».'],
+   ['search','Найди игру',(phone.matches?'Нажми «Поиск игр» внизу экрана. ':'')+'Введи название по-русски или по-английски. Нажми «+», чтобы добавить игру в «Без оценки».'],
    ['stack','Выбери полку','Перетащи обложку или выбери полку в карточке игры. На телефоне сначала удерживай обложку. В настройках можно включить «Прохожу» и «Дропнул».'],
    ['pen','Измени порядок','Передвинь игру внутри полки. Номер под обложкой покажет её новое место. Можно также открыть игру и нажать «Раньше» или «Позже».'],
    ['save','Сохрани результат',offlineFile?'Список сохраняется в этом браузере. В настройках можно экспортировать его целиком. Кнопка «Скачать PNG» сохранит картинку со всеми полками.':'Список сохраняется в этом браузере. По ссылке из «Поделиться» друзья увидят игры на полках. После изменений отправь новую ссылку.']
@@ -254,6 +254,7 @@ function fallback(text='Список недоступен'){
 async function route(){
  const token=++routeToken
  closeModal()
+ collapseSearch()
  hideToast()
  removedGame=null
  clearTimeout(chartTimer);clearTimeout(searchTimer);queryRequest?.abort();metadataRequest?.abort();searchToken++
@@ -302,19 +303,24 @@ function renderEditor(){
   <div class="documentName"><h1>${readOnly?title:editTitle}</h1><div class="status" role="status" aria-atomic="true"></div></div>
   <div class="tools">${readOnly?originalAction()+download:fileTools+(offlineFile?'':shareButton)+circle('manage','settings','Настройки тир-листа')}</div>
   </div>
-  ${readOnly?'':btn('toSearch','К поиску игр','','skip')}
+  ${readOnly?'':btn('toSearch','К поиску игр','','skip')+`
+    <button class="searchFab" data-action="toSearch" aria-haspopup="dialog" aria-controls="searchSheet">${icon('search',22)}Поиск игр</button>
+    <dialog id="searchSheet" aria-label="Поиск игр">
+      <button id="searchTray" data-action="toInbox" hidden>
+        <span class="trayPreview"></span>Без оценки<span class="trayTotal"></span>${icon('next',20)}
+      </button>
+    </dialog>`}
   <div class="workspace ${readOnly?'readonly':''}">
     <section class="shelves" tabindex="-1" aria-label="Полки"></section>
     ${readOnly?'':`<aside aria-label="Каталог игр и статистика">
      <div class="panel catalogPanel">
       <div class="lookup">
-       <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${btn('toShelves','К полкам','down','toShelves')}${circle('help','help','Как это работает')}</div>
-       <div class="search">${icon('search',21)}<input id="gameSearch" type="search" autocomplete="off" placeholder="Название игры" aria-keyshortcuts="/" aria-controls="results" maxlength="100">
-       ${btn('collapse','Готово','','inline','id="collapse" hidden')}</div>
+       <div class="bar"><h2><label for="gameSearch">Поиск игр</label></h2>${circle('help','help','Как это работает')}${circle('collapse','close','Закрыть поиск')}</div>
+       <div class="search">${icon('search',21)}<input id="gameSearch" type="search" autocomplete="off" placeholder="Название игры" aria-keyshortcuts="/" aria-controls="results" maxlength="100" enterkeyhint="search"></div>
        <div id="results"></div>
        <div id="searchMessage" class="sr" role="status" aria-atomic="true"></div>
       </div>
-      <section class="inbox"><div class="bar"><h2>Без оценки</h2><span id="unrated"></span></div><div class="tray drop" data-rank=""></div></section>
+      <section class="inbox"><div class="bar"><h2>Без оценки</h2><span id="unrated"></span>${btn('toShelves','К полкам','down','toShelves')}</div><div class="tray drop" data-rank=""></div></section>
      </div>
      <section class="panel statsPanel" aria-labelledby="statsTitle">
        <div class="bar"><h2 id="statsTitle">Статистика</h2>
@@ -349,15 +355,20 @@ function renderEditor(){
    })
  }
  if(!readOnly){
-   const input=$('#gameSearch')
-   input.addEventListener('focus',openSearch)
-   input.addEventListener('click',openSearch)
-   input.addEventListener('input',()=>{setResultsOpen(true);search()})
+   const input=$('#gameSearch'),sheet=$('#searchSheet')
+   input.addEventListener('input',search)
+   sheet.addEventListener('click',e=>{
+     if(e.target!==sheet)return
+     const r=sheet.getBoundingClientRect()
+     if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)collapseSearch()
+   })
+   sheet.addEventListener('cancel',e=>{e.preventDefault();collapseSearch()})
    $('.lookup').addEventListener('keydown',e=>{
-     if(e.key==='Escape'){
+     if(e.isComposing)return
+     if(e.key==='Enter'&&e.target===input&&phone.matches)input.blur()
+     if(e.key==='Escape'&&!phone.matches){
        e.preventDefault()
-       if(phone.matches)collapseSearch()
-       else {input.focus();input.value='';search()}
+       input.focus();input.value='';search()
      }
    })
    arrangeEditor()
@@ -365,33 +376,59 @@ function renderEditor(){
 }
 function arrangeEditor(){
  if(!board||board.readonly)return
- const area=$('.workspace'),panel=$('aside')
- const visible=!phone.matches||$('.lookup').contains(document.activeElement)
- if(phone.matches)area.prepend(panel)
- else area.append(panel)
- setResultsOpen(visible)
- if(visible&&!$('#results').children.length)search()
-}
-phone.addEventListener?.('change',arrangeEditor)
-function setResultsOpen(open){
- $('#results').hidden=!open
- $('#collapse').hidden=!(phone.matches&&open)
- $('.lookup').classList.toggle('expanded',open)
+ const area=$('.workspace'),panel=$('aside'),lookup=$('.lookup')
+ const focused=lookup.contains(document.activeElement)
+ if(phone.matches){
+   area.prepend(panel)
+   $('#searchSheet').prepend(lookup)
+   if(focused)openSearch()
+ }else{
+   collapseSearch()
+   $('.catalogPanel').prepend(lookup)
+   area.append(panel)
+   if(focused)$('#gameSearch').focus({preventScroll:true})
+   if(!$('#results').children.length)search()
+ }
  scheduleChart()
 }
+phone.addEventListener?.('change',arrangeEditor)
+// A phone keyboard can shrink only the visual viewport, leaving fixed UI behind it.
+function fitSearch(){
+ const sheet=$('#searchSheet'),view=window.visualViewport
+ if(!sheet?.open||!view||view.scale!==1)return
+ sheet.style.setProperty('--view',view.height+'px')
+ sheet.style.setProperty('--keyboard',Math.max(0,innerHeight-view.height-view.offsetTop)+'px')
+}
+function updateSearchTray(){
+ const tray=$('#searchTray'),games=board.items.filter(i=>!i.rank)
+ tray.hidden=!games.length
+ tray.querySelector('.trayTotal').textContent=games.length
+ tray.querySelector('.trayPreview').innerHTML=games.slice(0,3).map(i=>art(entry(i))).join('')
+}
 function openSearch(){
- if(!$('#results').hidden)return
- setResultsOpen(true)
+ const input=$('#gameSearch'),sheet=$('#searchSheet')
+ if(!phone.matches)return input.focus()
+ if(sheet.open||modal.open)return
+ hideToast()
+ updateSearchTray()
+ input.autofocus=true
+ sheet.showModal()
+ fitSearch()
+ input.focus({preventScroll:true})
+ input.select()
  if(!$('#results').children.length)search()
+ scheduleChart()
+ window.visualViewport?.addEventListener('resize',fitSearch)
+ window.visualViewport?.addEventListener('scroll',fitSearch)
 }
 function collapseSearch(){
- if(!phone.matches||!$('#results')||$('#results').hidden)return
- setResultsOpen(false)
- if($('.lookup').contains(document.activeElement)){
-   document.activeElement.blur()
-   const first=$('.tray .card')||$('.shelves .card')
-   if(first)first.focus({preventScroll:true})
- }
+ const sheet=$('#searchSheet')
+ if(!sheet?.open)return
+ window.visualViewport?.removeEventListener('resize',fitSearch)
+ window.visualViewport?.removeEventListener('scroll',fitSearch)
+ sheet.close()
+ $('#gameSearch').autofocus=false
+ scheduleChart()
 }
 function updateTitle(){
  $('#boardTitle').textContent=board.title
@@ -575,7 +612,7 @@ function moreResults(){
  firstNew?.scrollIntoView({block:'nearest'})
 }
 function chartVisible(){
- return !document.hidden&&$('#steamStamp')&&!$('#results').hidden&&!$('#gameSearch').value.trim()
+ return !document.hidden&&$('#steamStamp')&&(!phone.matches||$('#searchSheet')?.open)&&!$('#gameSearch').value.trim()
 }
 function scheduleChart(){
  clearTimeout(chartTimer)
@@ -734,7 +771,8 @@ function add(ids,source){
  const fresh=ids.filter(id=>!existing.has(id)).map(id=>byId.get(id)||remote.get(id)).filter(Boolean)
  if(!fresh.length)return
  if(board.items.length+fresh.length>maxGames)return toast(`В списке может быть до ${maxGames} игр`)
- const rect=source?.querySelector('.art')?.getBoundingClientRect()
+ const inSearch=$('#searchSheet')?.open
+ const rect=inSearch?null:source?.querySelector('.art')?.getBoundingClientRect()
  const tray=rect&&!modal.open?$('.tray'):null
  const shift=tray&&!tray.scrollTop?rememberSlots([tray]):null
  if(removedGame&&fresh.some(game=>game.id===catalogId(removedGame.item))){
@@ -743,7 +781,13 @@ function add(ids,source){
  }
  board.items.unshift(...fresh.map(game=>savedItem(game)))
  persist(board);drawBoard()
- if(modal.open){
+ if(inSearch){
+   $('.tray').scrollTop=0
+   updateSearchTray()
+   $('#searchMessage').textContent=fresh[0].name+' добавлена в «Без оценки»'
+   animate(source?.querySelector('.marker'),[{transform:'scale(.78)'},{transform:'none'}],230)
+   animate($('#searchTray .art'),[{transform:'translateY(-5px)',opacity:.5},{transform:'none',opacity:1}],260)
+ }else if(modal.open){
     $('#addedNote').textContent='Добавлено в «Без оценки» · '+count(fresh.length)
     if(dialogGame&&board.items.find(i=>i.id===dialogGame.id)?.rank===null)refreshRating()
     refreshRelated()
@@ -1267,10 +1311,11 @@ async function act(button){
    case 'close':return closeModal()
    case 'reload':return location.reload()
    case 'skip':return (home.hidden?editor:home).focus()
-   case 'toSearch':return $('#gameSearch').focus()
-   case 'toShelves':
+   case 'toSearch':return openSearch()
+   case 'toInbox':
      collapseSearch()
-     return reveal($('.shelves'))
+     return reveal($('.tray .card'))
+   case 'toShelves':return reveal($('.shelves'))
    case 'reveal':return reveal(locate(id))
    case 'undoRemoval':return undoRemoval()
    case 'earlier':return reorder(-1)
@@ -1367,7 +1412,7 @@ document.addEventListener('keydown',event=>{
     event.target.isContentEditable||event.target.matches('input,textarea,select'))return
  if(event.key==='/'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
    event.preventDefault()
-   $('#gameSearch').focus()
+   openSearch()
  }
 })
 document.addEventListener('click',event=>{
