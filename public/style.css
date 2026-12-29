@@ -1061,38 +1061,44 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 
 /* The same search field and results live in the sidebar on larger screens. */
 #searchSheet{
- --foot:max(8px,env(safe-area-inset-bottom));
+ --foot:max(14px,env(safe-area-inset-bottom));
  position:fixed;inset:auto 0 calc(var(--keyboard,0px) + var(--foot));margin:0 auto;
  width:min(540px,100% - 16px);height:clamp(490px,76dvh,650px);
- max-height:calc(var(--view,100dvh) - var(--foot) - max(10px,env(safe-area-inset-top)));
+ max-height:calc(min(100dvh,var(--view,100dvh)) - var(--foot) - max(10px,env(safe-area-inset-top)));
  padding:14px 18px 16px;border-radius:30px;overflow:hidden;container-type:size;
  background:linear-gradient(155deg,var(--shine),transparent 42%),color-mix(in srgb,var(--surface) 96%,transparent);
  box-shadow:inset 0 1px var(--shine),0 12px 54px #0003;
  transform-origin:50% 100%
 }
-#searchSheet[open]{display:flex;flex-direction:column;animation:openSheet .31s cubic-bezier(.22,.58,.24,1)}
-@keyframes openSheet{from{transform:translateY(42px) scale(.96);opacity:0}}
+/* Grow from the bottom edge without moving it behind the keyboard. */
+#searchSheet[open]{display:flex;flex-direction:column;animation:openSheet .48s cubic-bezier(.32,.08,.28,1) both}
+@keyframes openSheet{from{transform:scale(.91);opacity:0}to{transform:none;opacity:1}}
 @supports (transition-behavior:allow-discrete) and (overlay:auto){
  #searchSheet:not([open]){
-  flex-direction:column;opacity:0;transform:translateY(22px) scale(.985);pointer-events:none;
-  transition:opacity .17s,transform .2s,display .2s allow-discrete,overlay .2s allow-discrete
+  flex-direction:column;opacity:0;transform:scale(.96);pointer-events:none;
+  transition:opacity .2s,transform .24s,display .24s allow-discrete,overlay .24s allow-discrete
  }
  #searchSheet:not([open])::backdrop{
   opacity:0;transition:opacity .2s,display .2s allow-discrete,overlay .2s allow-discrete
  }
 }
 #searchSheet::backdrop{
- backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:shadeIn .22s ease-out
+ backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:shadeIn .38s ease-in-out
 }
 @keyframes shadeIn{from{opacity:0}}
 #searchSheet .lookup,#searchSheet #results{display:flex;flex:1;flex-direction:column;min-height:0}
-#searchSheet .bar{gap:4px;margin-right:-5px}
+/* Keep the close button in place while the keyboard folds the title row. */
+#searchSheet .lookup{position:relative}
+#searchSheet .bar{position:absolute;inset:0 -5px auto 0;height:50px;gap:4px;pointer-events:none}
+#searchSheet .bar>*{pointer-events:auto}
+#searchSheet .bar :is(h2,[data-action=help]){transition:opacity .14s .14s}
 #searchSheet .bar .circle{display:inline-flex;margin:0}
 #searchSheet .bar h2{flex:1;font:550 1.1rem/1.35 var(--display);letter-spacing:-.03em}
 #searchSheet .bar [data-action=collapse]{background:var(--soft);color:var(--fg);border:1px solid var(--line)}
 #searchSheet .search{
- margin:14px 0 4px;flex:none;border-radius:18px;background:var(--soft);
- min-height:50px;border-color:var(--line)
+ margin:58px 0 4px;flex:none;border-radius:18px;background:var(--soft);
+ min-height:50px;border-color:var(--line);
+ transition:margin-top .23s var(--ease),margin-right .12s .14s,box-shadow .2s,border-color .2s
 }
 #searchSheet .search input{font-size:1rem}
 #searchSheet input::-webkit-search-cancel-button{filter:grayscale(1);padding:3px}
@@ -1122,20 +1128,20 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .trayPreview .art+.art{margin-left:-9px}
 .trayPreview .art span{font-size:.48rem;padding:1px}
 @container (height < 395px){
- .lookup{position:relative}
- .lookup .bar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #searchSheet .bar [data-action=help]{display:none}
- .lookup .bar{position:absolute;right:4px;top:2px}
- #searchSheet .search{margin:0 52px 0 0;min-height:46px}
+ #searchSheet .bar :is(h2,[data-action=help]){opacity:0;pointer-events:none;transition:opacity .09s}
+ #searchSheet .bar [data-action=help]{visibility:hidden}
+ #searchSheet .search{margin:0 52px 4px 0;transition-delay:0s}
  #searchSheet .result{padding-block:5px}
  #searchSheet .result .art{width:30px}
  #searchTray{min-height:44px;padding-block:4px;margin-top:5px}
  #searchTray .art{width:18px}
 }
 @container (height < 245px){
- #searchTray{display:none}
  #searchSheet .hint{font-size:.8rem}
  #searchSheet .chartArchive{display:none}
+}
+@container (height < 200px){
+ #searchTray{display:none}
 }
 #importError:empty{display:none}
 /* A board's genre summary sits below the search and staging area. */

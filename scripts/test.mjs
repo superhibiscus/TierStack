@@ -991,6 +991,17 @@ test('Закрытие подписей до окончания таймера �
  assert.equal(captionTimer,null)
  `)
 })
+test('Окно поиска учитывает клавиатуру, смещение и масштаб видимой области',()=>{
+ editorTest(`
+ const keyboard={y:470,height:374}
+ assert.deepEqual(searchBounds(844),{height:844,inset:0})
+ assert.deepEqual(searchBounds(844,{height:470,offsetTop:0,scale:1}),{height:470,inset:374})
+ assert.deepEqual(searchBounds(470,{height:470,offsetTop:0},keyboard),{height:470,inset:0})
+ assert.deepEqual(searchBounds(844,{height:844,offsetTop:0},keyboard),{height:470,inset:374})
+ assert.deepEqual(searchBounds(844,{height:415.6,offsetTop:54.2,scale:1.04},keyboard),{height:414,inset:375})
+ assert.deepEqual(searchBounds(844,{height:470,offsetTop:0},{y:0,height:0}),{height:470,inset:374})
+ `)
+})
 test('Клавиатура, импорт и добавление игр',()=>{
  const html=file('public/index.html','utf8')
  assert.match(html,/data-action="skip"/)

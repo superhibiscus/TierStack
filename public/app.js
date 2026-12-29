@@ -392,12 +392,21 @@ function arrangeEditor(){
  scheduleChart()
 }
 phone.addEventListener?.('change',arrangeEditor)
-// A phone keyboard can shrink only the visual viewport, leaving fixed UI behind it.
+// The keyboard may resize the page, shrink only the visible area, or overlay it.
+// Take the nearest edge so the same keyboard is never subtracted twice.
+function searchBounds(height,view,keyboard){
+ const top=Math.max(0,view?.offsetTop||0)
+ const visibleBottom=view?.height>0?top+view.height:height
+ const keyboardTop=keyboard?.height>0&&keyboard.y>0?keyboard.y:height
+ const edge=Math.floor(Math.min(height,visibleBottom,keyboardTop))
+ return {height:Math.max(0,edge-Math.ceil(top)),inset:height-edge}
+}
 function fitSearch(){
- const sheet=$('#searchSheet'),view=window.visualViewport
- if(!sheet?.open||!view||view.scale!==1)return
- sheet.style.setProperty('--view',view.height+'px')
- sheet.style.setProperty('--keyboard',Math.max(0,innerHeight-view.height-view.offsetTop)+'px')
+ const sheet=$('#searchSheet')
+ if(!sheet?.open)return
+ const {height,inset}=searchBounds(document.documentElement.clientHeight,window.visualViewport,navigator.virtualKeyboard?.boundingRect)
+ sheet.style.setProperty('--view',height+'px')
+ sheet.style.setProperty('--keyboard',inset+'px')
 }
 function updateSearchTray(){
  const tray=$('#searchTray'),games=board.items.filter(i=>!i.rank)
@@ -411,21 +420,25 @@ function openSearch(){
  if(sheet.open||modal.open)return
  hideToast()
  updateSearchTray()
- input.autofocus=true
- sheet.showModal()
- fitSearch()
- input.focus({preventScroll:true})
- input.select()
- if(!$('#results').children.length)search()
- scheduleChart()
+ window.addEventListener('resize',fitSearch)
  window.visualViewport?.addEventListener('resize',fitSearch)
  window.visualViewport?.addEventListener('scroll',fitSearch)
+ navigator.virtualKeyboard?.addEventListener('geometrychange',fitSearch)
+ input.autofocus=true
+ sheet.showModal()
+ input.focus({preventScroll:true})
+ input.select()
+ fitSearch()
+ if(!$('#results').children.length)search()
+ scheduleChart()
 }
 function collapseSearch(){
  const sheet=$('#searchSheet')
  if(!sheet?.open)return
+ window.removeEventListener('resize',fitSearch)
  window.visualViewport?.removeEventListener('resize',fitSearch)
  window.visualViewport?.removeEventListener('scroll',fitSearch)
+ navigator.virtualKeyboard?.removeEventListener('geometrychange',fitSearch)
  sheet.close()
  $('#gameSearch').autofocus=false
  scheduleChart()
