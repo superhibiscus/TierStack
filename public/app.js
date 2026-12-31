@@ -7,16 +7,20 @@ const phone=matchMedia('(max-width:760px)')
 const offlineFile=location.protocol==='file:'
 const onlineStores=!offlineFile&&location.protocol==='https:'
 let steam,catalogReady
+const pendingScripts=new Map()
 // Wait for the other deferred editor scripts, including on direct links.
 const pageReady=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))
 function loadCatalogFile(src){
- return new Promise((resolve,reject)=>{
+ if(pendingScripts.has(src))return pendingScripts.get(src)
+ const loading=new Promise((resolve,reject)=>{
    const script=document.createElement('script')
    script.onload=resolve
-   script.onerror=reject
+   script.onerror=()=>{pendingScripts.delete(src);reject(new Error(src))}
    script.src=src
    document.head.append(script)
  })
+ pendingScripts.set(src,loading)
+ return loading
 }
 function ensureCatalog(){
  // The standalone HTML already contains the catalog. Concurrent actions share one load.
@@ -300,7 +304,42 @@ function tone(i,n){return ['#ff978f','#ffb181','#ffd588','#dfe990','#a2e8b3','#8
 function fallback(text='Список недоступен'){
  editor.innerHTML=`<section class="errorPage"><h1>${esc(text)}</h1><p>Личные списки хранятся в браузере, где их создали. Если это ссылка от друга, проверь, что она скопирована целиком.</p><div class="actions">${btn('lists','Мои тир-листы','folder')}${btn('start','Создать тир-лист','plus','primary')}</div></section>`
 }
-async function route(){
+function archiveNavigation(active,previous){
+ const link=$('.awardLink')
+ if(active===document.body.classList.contains('archivePage'))return
+ document.body.classList.toggle('archivePage',active)
+ if(active){
+   const label=previous?'К тир-листу':'На главную'
+   link.href=previous||'#'
+   link.innerHTML=icon('prev')+'<span>'+label+'</span>'
+   link.setAttribute('aria-label',label)
+   link.title=label
+ }else{
+   if(typeof yearObserver!=='undefined')yearObserver.disconnect()
+   link.href='#/awards'
+   link.innerHTML=icon('trophy')+'<span>Награды</span>'
+   link.setAttribute('aria-label','Награды The Game Awards')
+   link.title='The Game Awards'
+ }
+}
+async function showArchive(year,token){
+ const entering=!$('#awardArchive')
+ if(entering)editor.innerHTML='<div class="empty" role="status">Загружаем награды…</div>'
+ try{
+   await pageReady
+   await Promise.all([
+     typeof catalog==='undefined'&&loadCatalogFile('catalog.js'),
+     typeof gameAwards==='undefined'&&loadCatalogFile('awards.js'),
+     typeof renderArchive==='undefined'&&loadCatalogFile('archive.js')
+   ])
+   if(token!==routeToken)return
+   renderArchive(year)
+   if(entering)editor.focus({preventScroll:true})
+ }catch{
+   if(token===routeToken)editor.innerHTML=`<section class="errorPage"><h1>Не удалось загрузить награды</h1><div>${btn('reload','Обновить страницу')}</div></section>`
+ }
+}
+async function route(event){
  const token=++routeToken
  closeModal()
  collapseSearch()
@@ -311,6 +350,8 @@ async function route(){
  remainingResults=[]
  const old=board
  const id=location.hash.slice(2)
+ const archive=location.hash.match(/^#\/awards(?:\/(\d{4}))?$/)
+ archiveNavigation(!!archive,archive&&old&&event?.oldURL?new URL(event.oldURL).hash:'')
  board=null
  home.hidden=!!id;editor.hidden=!id
  document.body.classList.toggle('editing',!!id)
@@ -320,6 +361,7 @@ async function route(){
  document.title='TierStack — игровые тир-листы'
  window.scrollTo(0,0)
  if(!id){editor.replaceChildren?.();altButton();if(old)home.focus({preventScroll:true});return}
+ if(archive)return showArchive(Number(archive[1]),token)
  const shared=/^s[12]\./.test(id)
  if(!location.hash.startsWith('#/')||id.length>maxLink||(!boardId(id)&&!shared))return fallback()
  editor.innerHTML='<div class="empty">Загружаем тир-лист…</div>'

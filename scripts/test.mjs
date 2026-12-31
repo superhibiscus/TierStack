@@ -457,13 +457,13 @@ test('Совместимость JSON v1, уникальные имена и о�
  assert.equal(c.savedBoards().length,2)
 })
 function editorTest(body){
- const stub={focus(){},append(){},classList:{toggle(){},add(){},remove(){}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
+ const stub={focus(){},append(){},classList:{toggle(){},add(){},remove(){},contains(){return false}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
  const globals={
   document:{querySelector(){return stub},querySelectorAll(){return []},...stub,documentElement:stub,body:stub},window:{...stub,scrollTo(){}},
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
- const code=['catalog','steam','api','links','awards','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','links','awards','archive','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
 test('Оформление действует с 20 декабря по 5 января включительно по местному времени',()=>{
@@ -678,6 +678,49 @@ test('В карточке TGA различаются победы, номина�
  assert.match(description(byId.get('1971870'),'MK'),/2 номинации/)
  assert.equal(awardCount(11,true),'11 побед')
  assert.equal(awardCount(21),'21 номинация')
+ `)
+})
+test('Архив TGA воспроизводит все номинации из карточек без потерь и повторов',()=>{
+ editorTest(`
+ const years=awardYears()
+ assert.equal(years[0],2026)
+ assert.equal(years.at(-1),2014)
+ let rows=0
+ for(const year of years){
+   const groups=ceremony(year)
+   assert.equal(groups[0].key,'game')
+   assert.equal(new Set(groups.map(g=>g.key)).size,groups.length)
+   for(const {key,winner,nominees} of groups){
+     assert.ok(winner?.name&&nominees.length,key+' '+year)
+     for(const entry of [winner,...nominees]){
+       const record=awardRecords.find(([name,,id,s])=>name===entry.name&&id===entry.id&&s.some(v=>v[0]===year))
+       const [,wins,other]=record[3].find(v=>v[0]===year)
+       const value=entry.person?key+':'+entry.person:key
+       assert.ok((entry===winner?wins:other).includes(value),value+' '+entry.name)
+       assert.equal(entry.wins,wins.length)
+       assert.equal(entry.total,wins.length+other.length)
+       rows++
+     }
+   }
+ }
+ assert.equal(rows,awardRecords.flatMap(record=>record[3]).reduce((n,[,w,o])=>n+w.length+o.length,0))
+ `)
+})
+test('Архив ищет игры, актёров и категории в выбранной церемонии и открывается из карточки',()=>{
+ editorTest(`
+ const groups=ceremony(2023)
+ const findAward=s=>matchingGroups(groups,norm(s))
+ assert.equal(findAward('алан').length,8)
+ assert.equal(findAward('Alan Wake 2').length,8)
+ assert.equal(findAward('режиссура')[0].winner.name,'Alan Wake 2')
+ assert.equal(findAward('Melanie Liburd')[0].key,'acting')
+ assert.equal(findAward('Neil Newbon')[0].winner.person,'Neil Newbon')
+ assert.equal(findAward('Idris Elba')[0].nominees.find(n=>n.person==='Idris Elba').name,'Cyberpunk 2077: Phantom Liberty')
+ assert.equal(findAward('Genshin Impact').some(g=>g.key==='game'),false)
+ const html=gameAwards(byId.get('1091500'))
+ assert.ok(html.includes('href="#/awards/2023"')&&html.includes('href="#/awards/2021"'))
+ assert.ok(awardSpotlight(groups[0]).includes('6 побед'))
+ assert.ok(!nomineeName({name:'<script>',person:'<b>'}).includes('<script>'))
  `)
 })
 test('TGA не переносит награды ремейка, дополнения или VR-версии на оригинал',()=>{

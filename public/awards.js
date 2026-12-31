@@ -839,18 +839,19 @@ function gameAwards(g,open=false){
    const [key,person]=value.split(':')
    const credit=person?`<small>${esc(person)}</small>`:''
    return `<li><span>${esc(awardCategories[key])}${credit}</span>
-     ${won?`<b>${icon('check',14)}Победа</b>`:'<span>Номинант</span>'}</li>`
+     ${won?`<b>${icon('trophy',14)}Победа</b>`:'<span>Номинант</span>'}</li>`
  }
  const groups=seasons.map(([year,wins,others])=>{
    const size=wins.length+others.length
    total+=size
    victories+=wins.length
-   return `<section><h3>${year} <span>${awardCount(size)}</span></h3>
+   return `<section><h3>${year} <span>${awardCount(size)}</span>
+     <a href="#/awards/${year}" aria-label="Все категории The Game Awards ${year}">Все категории${icon('next',14)}</a></h3>
     <ul>${wins.map(v=>row(v,true)).join('')}${others.map(v=>row(v,false)).join('')}</ul></section>`
  }).join('')
  const label=victories?awardCount(victories,true)+(victories<total?' из '+total:''):awardCount(total)
  return `<details class="gameAwards"${open?' open':''}>
-   <summary>${icon('trophy',18)}<strong>The Game Awards</strong><abbr aria-hidden="true">TGA</abbr><span>${label}</span>${icon('down',16)}</summary>
+   <summary>${icon('trophy',18)}<strong>The Game Awards</strong><abbr aria-hidden="true">TGA</abbr><span${victories?' class="hasWins"':''}>${label}</span>${icon('down',16)}</summary>
    <div>${groups}</div>
  </details>`
 }

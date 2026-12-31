@@ -15,7 +15,7 @@ function inline(s){
  return '<script>'+s.replaceAll('</script','<\\/script')+'</script>'
 }
 const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+styles+'</style>')
- .replace('<script src="app.js" defer></script>','<script src="catalog.js" defer></script><script src="steam.js" defer></script><script src="links.js" defer></script><script src="awards.js" defer></script>$&')
+ .replace('<script src="app.js" defer></script>','<script src="catalog.js" defer></script><script src="steam.js" defer></script><script src="links.js" defer></script><script src="awards.js" defer></script><script src="archive.js" defer></script>$&')
  .replace(/(<script src="api\.js" defer>[\s\S]*?)(<\/head>)([\s\S]*?)(<\/body>)/,"$2$3$1$4")
  .replace(/<script src="([^"]+)" defer><\/script>/g,(_,name)=>{
    if(name==='catalog.js')return inline('const catalog='+JSON.stringify(games))
