@@ -466,17 +466,17 @@ function editorTest(body){
  const code=['catalog','steam','api','links','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
-test('Оформление действует с 20 декабря по 4 января по местному времени',()=>{
+test('Оформление действует с 20 декабря по 5 января включительно по местному времени',()=>{
  editorTest(`
  for(const year of [2026,2027,2028]){
    assert.equal(winterSeason(new Date(year,11,19,23,59,59,999)),0)
    for(let day=20;day<=31;day++){
      assert.equal(winterSeason(new Date(year,11,day)),year+1)
    }
-   for(let day=1;day<=4;day++){
+   for(let day=1;day<=5;day++){
      assert.equal(winterSeason(new Date(year+1,0,day,23,59,59,999)),year+1)
    }
-   assert.equal(winterSeason(new Date(year+1,0,5)),0)
+   assert.equal(winterSeason(new Date(year+1,0,6)),0)
    assert.equal(winterSeason(new Date(year+1,6,1)),0)
  }
  `)

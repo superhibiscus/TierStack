@@ -85,7 +85,7 @@ function updateTheme(change=false){
 function winterSeason(date){
  const month=date.getMonth(),day=date.getDate()
  if(month===11&&day>=20)return date.getFullYear()+1
- if(month===0&&day<=4)return date.getFullYear()
+ if(month===0&&day<=5)return date.getFullYear()
  return 0
 }
 function snowflakes(){
