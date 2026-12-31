@@ -19,12 +19,13 @@ function loadCatalogFile(src){
  })
 }
 function ensureCatalog(){
- // The standalone HTML already contains both files. Concurrent actions share one load.
+ // The standalone HTML already contains the catalog. Concurrent actions share one load.
  return catalogReady??=pageReady.then(async()=>{
    await Promise.all([
      typeof catalog==='undefined'&&loadCatalogFile('catalog.js'),
      typeof steamCatalog==='undefined'&&loadCatalogFile('steam.js'),
-     typeof boardLink==='undefined'&&loadCatalogFile('links.js')
+     typeof boardLink==='undefined'&&loadCatalogFile('links.js'),
+     typeof gameAwards==='undefined'&&loadCatalogFile('awards.js').catch(()=>{})
    ])
    initCatalog()
    steam=steamFeed()
@@ -56,6 +57,7 @@ const paths={
  save:'M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7 3v6h9V3M7 21v-8h10v8',
  png:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M3 16l5-5 5 5 3-3 5 5M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
  stack:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+ trophy:'M6 3h12v5c0 4-2.5 7-6 7s-6-3-6-7zM6 5H2v1c0 3 2 5 4.7 5M18 5h4v1c0 3-2 5-4.7 5M12 15v3m-4 3h8m-6 0 2-3 2 3',
  trash:'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7',
  copy:'M5 16H3V3h13v2M8 8h13v13H8z',
  pen:'m14 5 5 5m-16 11 5-1L21 7a2 2 0 0 0-4-4L4 16z',
@@ -395,8 +397,12 @@ function renderEditor(){
        const title=modalHeading(dialogGame.name)
        $('.gameBar span').textContent=dialogGame.name
        const focused=document.activeElement===header.querySelector('h2')
+       const awards=modal.querySelector('.gameAwards')
+       const awardFocus=awards?.contains(document.activeElement)
+       awards?.remove()
        modal.querySelector('.desc')?.remove()
-       header.outerHTML=description(dialogGame,title)
+       header.outerHTML=description(dialogGame,title,awards?.open)
+       if(awardFocus)modal.querySelector('.gameAwards summary')?.focus({preventScroll:true})
        if(focused)$('#modalTitle').focus({preventScroll:true})
        if(!board.readonly)$('.related').innerHTML=relatedGroups(dialogGame)
        refreshRelated()
@@ -1076,7 +1082,7 @@ async function fetchScore(game){
  link.outerHTML=scoreLink({...game,...data})
  if(focused)modal.querySelector('.mc').focus({preventScroll:true})
 }
-function description(g,heading){
+function description(g,heading,awardsOpen=false){
  const banner=bannerURL(g),date=g.date||g.year
  const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??50}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
  const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
@@ -1089,7 +1095,7 @@ function description(g,heading){
     ${scoreLink(g,canLookup(g))}
    </div>
   </div>
- </header>${gameText(g)}`
+ </header>${typeof gameAwards==='function'?gameAwards(g,awardsOpen):''}${gameText(g)}`
 }
 function details(g,direction=0){
  dialogGame=g
@@ -1122,7 +1128,8 @@ async function fetchPlayStationDescription(g){
  const info=await playStationDescription(g.id,AbortSignal.timeout(6000)).catch(()=>null)
  if(!info||modalState!=='game'||dialogGame!==g||g.description)return
  g.description=info
- $('.aboutGame').insertAdjacentHTML('afterend',gameText(g))
+ const anchor=$('.gameAwards')||$('.aboutGame')
+ anchor.insertAdjacentHTML('afterend',gameText(g))
 }
 function setRank(rank){
  if(board.items.find(i=>i.id===dialogGame.id)?.rank===rank)return

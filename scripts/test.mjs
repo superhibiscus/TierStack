@@ -463,7 +463,7 @@ function editorTest(body){
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
   assert,setTimeout,clearTimeout
  }
- const code=['catalog','steam','api','links','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
+ const code=['catalog','steam','api','links','awards','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
 test('Оформление действует с 20 декабря по 5 января включительно по местному времени',()=>{
@@ -630,6 +630,73 @@ test('Фокус баннеров и выбор изображения для с
  assert.equal(bannerURL({id:'xABCDEFGHIJKL'}),'')
  `)
 })
+test('У номинаций TGA есть категории, проверенные ID и уникальные выпуски',()=>{
+ editorTest(`
+ const awardReleases=new Set(),mapped=new Set(),ceremonies=new Set()
+ for(const [name,year,id,seasons] of awardRecords){
+   if(id){
+     assert.ok(byId.has(id),name)
+     assert.ok(!mapped.has(id),name)
+     mapped.add(id)
+     assert.equal(awardHistory(byId.get(id)),seasons)
+   }
+   const key=awardKey(name,year)
+   assert.ok(!awardReleases.has(key),key)
+   awardReleases.add(key)
+   let previous=Infinity
+   for(const [date,wins,others] of seasons){
+     assert.ok(date<previous,name)
+     previous=date
+     ceremonies.add(date)
+     const nominations=wins.concat(others)
+     assert.ok(nominations.length>0&&nominations.length===new Set(nominations).size,name)
+     for(const category of nominations)assert.ok(Object.hasOwn(awardCategories,category.split(':')[0]),category)
+   }
+ }
+ for(let y=2014;y<=2026;y++)assert.ok(ceremonies.has(y))
+ `)
+})
+test('В карточке TGA различаются победы, номинации, актёры и повторные участия',()=>{
+ editorTest(`
+ const alan=gameAwards(byId.get('walanwake2'))
+ assert.match(alan,/3 победы из 8/)
+ assert.equal((alan.match(/<li>/g)||[]).length,8)
+ assert.equal((alan.match(/Победа/g)||[]).length,3)
+ assert.match(alan,/Лучшая режиссура/)
+ assert.match(alan,/Melanie Liburd/)
+ assert.match(alan,/Игра года<.*?Номинант/s)
+ assert.doesNotMatch(alan,/<details[^>]* open/)
+ const multi=gameAwards(byId.get('1091500'))
+ assert.ok(multi.indexOf('2023')>=0&&multi.indexOf('2023')<multi.indexOf('2021'))
+ assert.doesNotMatch(multi,/Idris Elba/)
+ const clair=gameAwards(byId.get('1903340'))
+ assert.match(clair,/Jennifer English/)
+ assert.match(clair,/Charlie Cox/)
+ assert.match(clair,/Ben Starr/)
+ board=emptyBoard('points')
+ board.readonly=true
+ assert.match(description(byId.get('1971870'),'MK'),/2 номинации/)
+ assert.equal(awardCount(11,true),'11 побед')
+ assert.equal(awardCount(21),'21 номинация')
+ `)
+})
+test('TGA не переносит награды ремейка, дополнения или VR-версии на оригинал',()=>{
+ editorTest(`
+ const remake=gameAwards(byId.get('2050650'))
+ assert.match(remake,/4 номинации/)
+ assert.doesNotMatch(remake,/Победа|VR/)
+ assert.equal(gameAwards(byId.get('254700')),'')
+ assert.equal(gameAwards(byId.get('620')),'')
+ assert.equal(gameAwards(byId.get('2172010')),'')
+ assert.match(gameAwards(byId.get('wuntildawn2015')),/2015/)
+ const dlc={id:'x123456789012',name:'Cyberpunk 2077: Phantom Liberty',year:'2023'}
+ assert.match(gameAwards(dlc),/Idris Elba/)
+ assert.equal(gameAwards({...dlc,year:'2018'}),'')
+ assert.equal(gameAwards({...dlc,year:''}),'')
+ const bond=byId.get('3768760')
+ assert.equal(gameAwards(entry({id:'x'+bond.msIds[0],name:bond.name})),gameAwards(bond))
+ `)
+})
 test('В окне игры видна оценка, пустые разделы скрыты, чужой рейтинг можно только посмотреть',()=>{
  editorTest(String.raw`
  board=emptyBoard('points')
@@ -742,7 +809,7 @@ test('Главная не загружает каталог, одновреме�
  assert.equal(ensure(),first)
  assert.equal(await first,true)
  assert.equal(await ensure(),true)
- assert.deepEqual(loaded,['catalog.js','steam.js','links.js'])
+ assert.deepEqual(loaded,['catalog.js','steam.js','links.js','awards.js'])
  assert.equal(calls,1)
 })
 test('Продолжить работает без каталога и пропускает испорченные записи',()=>{

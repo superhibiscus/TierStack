@@ -880,6 +880,38 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .aboutGame:not(:has(img)){min-height:0;padding:44px 68px 4px var(--gutter)}
 .gameDialog .desc{margin-bottom:auto;font-size:.96rem;line-height:1.57;color:color-mix(in srgb,var(--fg) 42%,var(--grey));font-weight:400;text-wrap:pretty}
 .desc .inline{color:var(--fg);font-weight:550;text-decoration-color:var(--rim)}
+.gameAwards{
+ --gold:#f2ce88;--tint:#ffca6810;--stroke:#ffd27c30;
+ margin:0 0 14px;border:1px solid var(--stroke);border-radius:14px;
+ background:linear-gradient(110deg,var(--tint),transparent 90%);font-variant-numeric:tabular-nums
+}
+[data-theme=light] .gameAwards{--gold:#80510b;--stroke:#96631938;--tint:#ffcb631b}
+.gameAwards summary{
+ min-height:44px;padding:7px 13px;gap:9px;font-size:.92rem;font-weight:570;
+ border-radius:inherit;color:var(--fg)
+}
+.gameAwards summary strong{font-weight:inherit}
+.gameAwards abbr{display:none}
+.gameAwards summary svg:first-child,.gameAwards li b{color:var(--gold)}
+.gameAwards summary span{margin-left:auto;font-size:.84rem;font-weight:475;color:var(--grey);text-align:right}
+.gameAwards summary svg:last-child{color:var(--grey)}
+.gameAwards>div{margin:0 14px 8px;animation:showGames .22s var(--ease)}
+.gameAwards h3{
+ display:flex;align-items:baseline;gap:9px;font-size:.93rem;letter-spacing:0;border-top:1px solid var(--line);padding:10px 0 4px
+}
+.gameAwards h3 span,.gameAwards small{color:var(--grey);font-size:.8rem;font-weight:420}
+.gameAwards ul{list-style:none;padding:0;margin:0}
+.gameAwards section+section{margin-top:7px}
+.gameAwards li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-size:.88rem;line-height:1.35}
+.gameAwards li small{display:block;margin-top:2px}
+.gameAwards li>:last-child{flex:none;white-space:nowrap}
+.gameAwards li>span:last-child{color:var(--grey);font-size:.81rem}
+.gameAwards li b{display:flex;align-items:center;gap:4px;font-size:.81rem;font-weight:580}
+.gameAwards~#rating:has(.sharedRating){margin-top:12px;padding-top:8px}
+@media(max-width:355px){
+ .gameAwards summary strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .gameAwards abbr{display:inline}
+}
 #rating{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
 #rating .bar{min-height:44px}
 #rateLabel{font-size:1.15rem;font-weight:610}
@@ -994,6 +1026,12 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .aboutGame .art{width:82px;left:var(--gutter);top:22px;border-radius:10px}
  .aboutGame:has(.art img) .gameSources{margin-left:-98px;margin-top:12px}
  .gameDialog .desc{font-size:.9rem;line-height:1.52}
+ .gameAwards{margin-bottom:11px}
+ .gameAwards summary{padding-inline:10px;gap:6px;font-size:.85rem}
+ .gameAwards summary span{font-size:.78rem}
+ .gameAwards>div{margin-inline:11px}
+ .gameAwards li{font-size:.84rem}
+ .gameAwards li b,.gameAwards li>span:last-child{font-size:.77rem}
  #rating{margin-top:14px;padding-top:4px}
  #rateLabel{font-size:1.05rem}
  .rate{gap:7px;margin:4px 0 11px}
@@ -1014,6 +1052,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 }
 @media(max-width:380px){
  .gameDialog{--gutter:16px;width:calc(100% - 16px)}
+ .gameAwards summary{font-size:.81rem}
  .gameSources{gap:6px}
  .mc{font-size:.8rem}
  .systems+.mc:before{margin-right:0}
