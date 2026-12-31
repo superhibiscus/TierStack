@@ -121,7 +121,8 @@ i{display:inline-flex}
  .top:has(#winterToggle:not([hidden])) .brand{font-size:.95rem;gap:4px}
 }
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
- .winter .snow{display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;color:#e3efff}
+ .winter .snow{position:absolute;inset:0;z-index:-1;overflow:hidden;color:#e3efff}
+ .winter #home .snow{display:block}
  [data-theme=light] .snow{color:#607fa0}
  .snow>*{
   --sway:12px;--alpha:.55;position:absolute;top:0;left:var(--x);width:var(--size);height:var(--size);
@@ -129,11 +130,23 @@ i{display:inline-flex}
  }
  .snow>:nth-child(even){--sway:-12px;right:var(--x);left:auto}
  .snow b{--alpha:.32;border-radius:50%;background:currentColor}
- .snow.paused>*,body:has(dialog[open]) .snow>*{animation-play-state:paused}
+ .snow.paused>*,.dragging .snow>*,body:has(dialog[open]) .snow>*{animation-play-state:paused}
  @media(max-width:850px){
   .snow>:nth-child(n+11){display:none}
   .snow>*{--edge:calc(var(--x) * .32);--sway:-8px;left:var(--edge)}
   .snow>:nth-child(even){--sway:8px;right:var(--edge)}
+ }
+ @media(max-width:760px){
+  .winter.editing{isolation:isolate}
+  .winter.editing .snow{
+   display:block;position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right)
+  }
+  /* Two crystals and one speck per side, within the existing editor padding. */
+  .editing .snow>*{
+   --diameter:min(var(--size),8px);--edge:calc((var(--editor-gutter) - var(--diameter)) / 2);
+   --sway:0px;width:var(--diameter);height:var(--diameter)
+  }
+  .editing .snow b:nth-child(n+4){display:none}
  }
 }
 @keyframes snowfall{
@@ -676,7 +689,8 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .shelves{width:100%;gap:9px}
  .rank small{display:none}
  .editing .top{padding:18px 14px}
- #editor{padding:21px 12px 52px}
+ .editing{--editor-gutter:12px}
+ #editor{padding:21px var(--editor-gutter) 52px}
  #editor:has(.searchFab){padding-bottom:calc(98px + env(safe-area-inset-bottom))}
  .tools{width:100%;gap:8px}
  .tools [data-action=share]{padding-inline:12px}

@@ -81,10 +81,10 @@ function updateTheme(change=false){
  $('#theme').setAttribute('aria-label','Включить '+(isLight()?'тёмную':'светлую')+' тему')
  $('meta[name=theme-color]').content=isLight()?'#ffffff':'#000000'
 }
-// Both sides of midnight on New Year's Eve share one local preference.
+// Use the January year so a December opt-out lasts through the same holiday.
 function winterSeason(date){
  const month=date.getMonth(),day=date.getDate()
- if(month===11&&day===31)return date.getFullYear()+1
+ if(month===11&&day>=20)return date.getFullYear()+1
  if(month===0&&day<=4)return date.getFullYear()
  return 0
 }
@@ -312,6 +312,9 @@ async function route(){
  board=null
  home.hidden=!!id;editor.hidden=!id
  document.body.classList.toggle('editing',!!id)
+ // Reuse the same flakes outside the hidden home page and editor redraws.
+ const backdrop=id?document.body:home
+ backdrop.append($('.snow'))
  document.title='TierStack — игровые тир-листы'
  window.scrollTo(0,0)
  if(!id){editor.replaceChildren?.();altButton();if(old)home.focus({preventScroll:true});return}

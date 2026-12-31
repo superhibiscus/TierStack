@@ -457,7 +457,7 @@ test('Совместимость JSON v1, уникальные имена и о�
  assert.equal(c.savedBoards().length,2)
 })
 function editorTest(body){
- const stub={focus(){},classList:{toggle(){},add(){},remove(){}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
+ const stub={focus(){},append(){},classList:{toggle(){},add(){},remove(){}},addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},close(){},querySelector(){return stub},dataset:{},style:{}}
  const globals={
   document:{querySelector(){return stub},querySelectorAll(){return []},...stub,documentElement:stub,body:stub},window:{...stub,scrollTo(){}},
   matchMedia(){return {matches:true}},location:{hash:''},crypto,btoa,localStorage:memoryStorage(),
@@ -466,11 +466,13 @@ function editorTest(body){
  const code=['catalog','steam','api','links','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
-test('Оформление включается на пять местных дней с 31 декабря по 4 января',()=>{
+test('Оформление действует с 20 декабря по 4 января по местному времени',()=>{
  editorTest(`
  for(const year of [2026,2027,2028]){
-   assert.equal(winterSeason(new Date(year,11,30,23,59,59,999)),0)
-   assert.equal(winterSeason(new Date(year,11,31)),year+1)
+   assert.equal(winterSeason(new Date(year,11,19,23,59,59,999)),0)
+   for(let day=20;day<=31;day++){
+     assert.equal(winterSeason(new Date(year,11,day)),year+1)
+   }
    for(let day=1;day<=4;day++){
      assert.equal(winterSeason(new Date(year+1,0,day,23,59,59,999)),year+1)
    }
