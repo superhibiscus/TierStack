@@ -466,6 +466,19 @@ function editorTest(body){
  const code=['catalog','steam','api','links','popular','stats','app','motion','export'].map(k=>file('public/'+k+'.js','utf8')).join('\n')
  runInNewContext(code+'\ninitCatalog();\n'+body,globals)
 }
+test('Оформление включается на пять местных дней с 31 декабря по 4 января',()=>{
+ editorTest(`
+ for(const year of [2026,2027,2028]){
+   assert.equal(winterSeason(new Date(year,11,30,23,59,59,999)),0)
+   assert.equal(winterSeason(new Date(year,11,31)),year+1)
+   for(let day=1;day<=4;day++){
+     assert.equal(winterSeason(new Date(year+1,0,day,23,59,59,999)),year+1)
+   }
+   assert.equal(winterSeason(new Date(year+1,0,5)),0)
+   assert.equal(winterSeason(new Date(year+1,6,1)),0)
+ }
+ `)
+})
 test('Подписи безопасны в карточке и переносятся по словам при экспорте PNG',()=>{
  editorTest(`
  board=emptyBoard('points')

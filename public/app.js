@@ -81,6 +81,53 @@ function updateTheme(change=false){
  $('#theme').setAttribute('aria-label','Включить '+(isLight()?'тёмную':'светлую')+' тему')
  $('meta[name=theme-color]').content=isLight()?'#ffffff':'#000000'
 }
+// Both sides of midnight on New Year's Eve share one local preference.
+function winterSeason(date){
+ const month=date.getMonth(),day=date.getDate()
+ if(month===11&&day===31)return date.getFullYear()+1
+ if(month===0&&day<=4)return date.getFullYear()
+ return 0
+}
+function snowflakes(){
+ return Array.from({length:20},(_,i)=>{
+   const crystal=i%3===0,fall=15+(i*7%11)
+   const size=crystal?11+i%6:2+i%3,delay=(i*.618%1*fall).toFixed(2)
+   const style=`--x:${2+i*11%19}%;--size:${size}px;--fall:${fall}s;--delay:-${delay}s`
+   return crystal?`<svg viewBox="-12 -12 24 24" style="${style}"><use href="#crystal"/></svg>`:`<b style="${style}"></b>`
+ }).join('')
+}
+function initWinter(){
+ const toggle=$('#winterToggle'),snow=$('.snow'),key='ts:winterOff'
+ let timer,disabledSeason
+ try{disabledSeason=Number(localStorage.getItem(key))}catch{}
+ function sync(){
+   clearTimeout(timer)
+   snow.classList.toggle('paused',document.hidden)
+   if(document.hidden)return
+   const now=new Date(),season=winterSeason(now)
+   const active=!!season&&season!==disabledSeason
+   toggle.hidden=!season
+   toggle.setAttribute('aria-pressed',String(active))
+   toggle.title=(active?'Выключить':'Включить')+' новогоднее оформление'
+   document.body.classList.toggle('winter',active)
+   if(active&&!snow.childElementCount)snow.innerHTML=snowflakes()
+   if(!active)snow.replaceChildren()
+   const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)
+   timer=setTimeout(sync,midnight-now)
+ }
+ toggle.addEventListener('click',()=>{
+   disabledSeason=toggle.getAttribute('aria-pressed')==='true'?winterSeason(new Date()):0
+   try{localStorage.setItem(key,String(disabledSeason))}catch{}
+   sync()
+ })
+ window.addEventListener('storage',event=>{
+   if(event.key===key||event.key===null){disabledSeason=Number(event.newValue);sync()}
+ })
+ document.addEventListener('visibilitychange',sync)
+ window.addEventListener('pageshow',event=>{if(event.persisted)sync()})
+ sync()
+}
+pageReady.then(initWinter)
 const toastBox=$('#toast')
 let toastTimer,toastClock
 function stopToastClock(){

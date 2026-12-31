@@ -96,6 +96,52 @@ i{display:inline-flex}
 [data-theme=light] .brand img{filter:invert(1)}
 .top nav{gap:12px}
 .my{font-size:.92rem;padding:0 17px}
+/* New Year. Keep the centre clear for the title and the editor still. */
+.garland,.snow{display:none;pointer-events:none;user-select:none}
+.winter .garland{
+ --wire:#817461;--ice:#daeaff;color:#ffcf86;display:block;position:absolute;top:0;left:50%;transform:translateX(-50%);
+ width:min(720px,calc(100% - 600px));opacity:.92
+}
+.editing .garland{opacity:.68}
+[data-theme=light] .garland{--wire:#b7a99a;--ice:#7195b4;color:#ce8328}
+#winterToggle[aria-pressed=true]{color:#ffda9d;background-color:#f6bf6114}
+[data-theme=light] #winterToggle[aria-pressed=true]{color:#865511;background-color:#f6bf612b}
+#winterToggle[aria-pressed=false]{color:var(--grey)}
+@media(max-width:850px){
+ .top:has(#winterToggle:not([hidden])) .my span{display:none}
+ .top:has(#winterToggle:not([hidden])) .my{width:44px;padding:0}
+ .winter .garland{width:calc(100% - 400px)}
+}
+@media(max-width:700px){
+ .winter .garland{width:min(88%,410px);top:-4px}
+ .winter.editing .garland{top:-9px}
+}
+@media(max-width:370px){
+ .winter .garland{top:-6px}
+ .top:has(#winterToggle:not([hidden])) .brand{font-size:.95rem;gap:4px}
+}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ .winter .snow{display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;color:#e3efff}
+ [data-theme=light] .snow{color:#607fa0}
+ .snow>*{
+  --sway:12px;--alpha:.55;position:absolute;top:0;left:var(--x);width:var(--size);height:var(--size);
+  animation:snowfall var(--fall) linear var(--delay) infinite
+ }
+ .snow>:nth-child(even){--sway:-12px;right:var(--x);left:auto}
+ .snow b{--alpha:.32;border-radius:50%;background:currentColor}
+ .snow.paused>*,body:has(dialog[open]) .snow>*{animation-play-state:paused}
+ @media(max-width:850px){
+  .snow>:nth-child(n+11){display:none}
+  .snow>*{--edge:calc(var(--x) * .32);--sway:-8px;left:var(--edge)}
+  .snow>:nth-child(even){--sway:8px;right:var(--edge)}
+ }
+}
+@keyframes snowfall{
+ from{opacity:0;transform:translate(0,66px) rotate(0)}
+ 12%,78%{opacity:var(--alpha)}
+ 50%{transform:translate(var(--sway),calc(50svh + 33px)) rotate(90deg)}
+ to{opacity:0;transform:translate(0,100svh) rotate(180deg)}
+}
 /* Keep the isolated blend group opaque while the sky fades between themes. */
 #home{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(100px,13.2vh,152px) 20px clamp(24px,4.7vh,65px);gap:clamp(32px,6.6vh,100px);position:relative;isolation:isolate;overflow:hidden;background:var(--bg)}
 body:not(.editing) .top{position:absolute;inset:0 0 auto}
