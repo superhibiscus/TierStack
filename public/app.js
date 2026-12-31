@@ -187,7 +187,7 @@ function popup(kind,title,html){
  gameScrollObserver=null
  if(!modal.open)modalOpener=document.activeElement
  modalState=kind
- modal.className=({game:'gameDialog',stats:'statsDialog',captions:'captionsDialog'})[kind]||''
+ modal.className=({game:'gameDialog',stats:'statsDialog',captions:'captionsDialog',award:'awardDialog'})[kind]||''
  const heading=modalHeading(title)
  const content=typeof html==='function'?html(heading):heading+html
  const close=circle('close','close','Закрыть','id="dismiss"')
@@ -315,7 +315,6 @@ function archiveNavigation(active,previous){
    link.setAttribute('aria-label',label)
    link.title=label
  }else{
-   if(typeof yearObserver!=='undefined')yearObserver.disconnect()
    link.href='#/awards'
    link.innerHTML=icon('trophy')+'<span>Награды</span>'
    link.setAttribute('aria-label','Награды The Game Awards')

@@ -723,6 +723,48 @@ test('Архив ищет игры, актёров и категории в вы
  assert.ok(!nomineeName({name:'<script>',person:'<b>'}).includes('<script>'))
  `)
 })
+test('Карточки TGA объединяют победы по игре и находят номинантов и актёров без побед',()=>{
+ editorTest(`
+ for(const y of awardYears()){
+   const groups=ceremony(y),winners=ceremonyGames(groups)
+   assert.equal(new Set(winners.map(g=>g.name)).size,winners.length)
+   assert.equal(winners.reduce((n,g)=>n+g.wins,0),groups.length)
+   assert.ok(winners.every((g,i)=>g.wins&&(!i||winners[i-1].wins>=g.wins)))
+   assert.ok(winners.every(g=>groups.some(c=>c.winner.name===g.name)))
+ }
+ const y23=ceremony(2023)
+ const alan=ceremonyGames(y23,norm('Melanie Liburd'))[0]
+ assert.equal(alan.name,'Alan Wake 2')
+ assert.equal(alan.wins,3)
+ assert.equal(ceremonyGames(y23,norm('алан')).length,1)
+ const nominee=ceremonyGames(y23,norm('Idris Elba'))[0]
+ assert.equal(nominee.wins,0)
+ assert.match(archiveCard(nominee,false,0,''),/3 номинации/)
+ assert.equal(ceremonyGames(y23,norm('режиссура'))[0].name,alan.name)
+ const group=y23.find(c=>c.key==='acting')
+ const content=participantList(group)
+ assert.match(content,/Neil Newbon/)
+ assert.match(content,/Melanie Liburd/)
+ assert.equal(content.split('Победа').length,2)
+ `)
+})
+test('Обложки архива загружаются по мере просмотра и не требуют полного каталога',()=>{
+ editorTest(`
+ byId=undefined
+ for(const [name,,id] of awardRecords){
+   const poster=awardPoster({name,id})
+   assert.match(poster,/aria-hidden="true"/)
+   if(poster.includes('<img')){
+     assert.ok(poster.includes('loading="lazy"'))
+     const src=poster.match(/src="([^"]+)"/)[1]
+     assert.ok(src.startsWith('covers/')||['https://shared.akamai.steamstatic.com/','https://upload.wikimedia.org/','https://thumb.wikimedia.org/'].some(origin=>src.startsWith(origin)),src)
+   }
+ }
+ const spotlight=awardSpotlight(ceremony(2023)[0])
+ assert.equal(spotlight.split('loading="eager"').length,4)
+ assert.ok(!archiveCard({id:'',name:'<img onerror=x>',wins:1},false,0,'').includes('<img onerror'))
+ `)
+})
 test('TGA не переносит награды ремейка, дополнения или VR-версии на оригинал',()=>{
  editorTest(`
  const remake=gameAwards(byId.get('2050650'))
