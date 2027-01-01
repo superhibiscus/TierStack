@@ -1012,7 +1012,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 }
 .gameAwards summary{
  display:grid;grid-template-columns:28px auto auto 1fr 17px;gap:10px;justify-content:normal;
- min-height:50px;padding:8px 15px;border-radius:inherit;outline-offset:-3px;
+ min-height:50px;padding:8px 15px;border-radius:17px;outline-offset:-3px;
  background:radial-gradient(ellipse 75% 180% at 0 0,var(--tint),transparent),var(--glass);
  transition:background-color .2s
 }
