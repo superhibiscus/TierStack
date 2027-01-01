@@ -489,10 +489,12 @@ function renderEditor(){
        const focused=document.activeElement===header.querySelector('h2')
        const awards=modal.querySelector('.gameAwards')
        const awardFocus=awards?.contains(document.activeElement)
+       const selectedYear=awards?.querySelector('input:checked')
+       const yearFocused=selectedYear===document.activeElement
        awards?.remove()
        modal.querySelector('.desc')?.remove()
-       header.outerHTML=description(dialogGame,title,awards?.open)
-       if(awardFocus)modal.querySelector('.gameAwards summary')?.focus({preventScroll:true})
+       header.outerHTML=description(dialogGame,title,awards?.open,Number(selectedYear?.value))
+       if(awardFocus)modal.querySelector(yearFocused?'.gameAwards input:checked':'.gameAwards summary')?.focus({preventScroll:true})
        if(focused)$('#modalTitle').focus({preventScroll:true})
        if(!board.readonly)$('.related').innerHTML=relatedGroups(dialogGame)
        refreshRelated()
@@ -1126,7 +1128,13 @@ modal.addEventListener('toggle',({target})=>{
    target.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'})
  }
 },true)
-modal.addEventListener('change',refreshSelection)
+modal.addEventListener('change',({target})=>{
+ if(target.matches('.gameAwardYears input')){
+   for(const season of modal.querySelectorAll('.gameAwardSeason')){
+     season.hidden=season.id!==target.getAttribute('aria-controls')
+   }
+ }else refreshSelection()
+})
 function refreshSelection(){
  const n=$$('.family :checked').length,button=$('[data-action=selected]')
  if(button){button.disabled=!n;button.textContent='Добавить выбранные'+(n?' ('+n+')':'')}
@@ -1172,7 +1180,7 @@ async function fetchScore(game){
  link.outerHTML=scoreLink({...game,...data})
  if(focused)modal.querySelector('.mc').focus({preventScroll:true})
 }
-function description(g,heading,awardsOpen=false){
+function description(g,heading,awardsOpen=false,awardYear){
  const banner=bannerURL(g),date=g.date||g.year
  const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??50}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
  const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
@@ -1185,7 +1193,7 @@ function description(g,heading,awardsOpen=false){
     ${scoreLink(g,canLookup(g))}
    </div>
   </div>
- </header>${typeof gameAwards==='function'?gameAwards(g,awardsOpen):''}${gameText(g)}`
+ </header>${typeof gameAwards==='function'?gameAwards(g,awardsOpen,awardYear):''}${gameText(g)}`
 }
 function details(g,direction=0){
  dialogGame=g

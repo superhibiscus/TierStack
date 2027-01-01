@@ -831,27 +831,48 @@ function awardCount(n,wins=false){
  const forms=wins?{one:'победа',few:'победы',many:'побед'}:{one:'номинация',few:'номинации',many:'номинаций'}
  return n+' '+forms[awardPlural.select(n)]
 }
-function gameAwards(g,open=false){
- const seasons=awardHistory(g)
- if(!seasons)return ''
- let total=0,victories=0
- function row(value,won){
+function awardList(entries,title,won=false){
+ if(!entries.length)return ''
+ const rows=entries.map(value=>{
    const [key,person]=value.split(':')
    const credit=person?`<small>${esc(person)}</small>`:''
-   return `<li><span>${esc(awardCategories[key])}${credit}</span>
-     ${won?`<b>${icon('trophy',14)}Победа</b>`:'<span>Номинант</span>'}</li>`
- }
+   return `<li><span>${esc(awardCategories[key])}${credit}</span></li>`
+ }).join('')
+ return `<div class="awardList${won?' awardWins':''}">
+   <h3>${title} <span>${entries.length}</span></h3>
+   <ul>${rows}</ul>
+ </div>`
+}
+function gameAwards(g,open=false,selectedYear){
+ const seasons=awardHistory(g)
+ if(!seasons)return ''
+ const multiple=seasons.length>1
+ const active=seasons.find(([year])=>year===selectedYear)?.[0]??seasons[0][0]
+ const years=multiple?`<fieldset class="gameAwardYears">
+   <legend class="sr">Год церемонии</legend>
+   ${seasons.map(([year])=>`<label><input type="radio" name="ceremony" value="${year}"
+     aria-controls="ceremony-${year}"${year===active?' checked':''}><span>${year}</span></label>`).join('')}
+ </fieldset>`:''
+ let total=0,victories=0
  const groups=seasons.map(([year,wins,others])=>{
-   const size=wins.length+others.length
-   total+=size
+   total+=wins.length+others.length
    victories+=wins.length
-   return `<section><h3>${year} <span>${awardCount(size)}</span>
-     <a href="#/awards/${year}" aria-label="Все категории The Game Awards ${year}">Все категории${icon('next',14)}</a></h3>
-    <ul>${wins.map(v=>row(v,true)).join('')}${others.map(v=>row(v,false)).join('')}</ul></section>`
+   return `<section class="gameAwardSeason" id="ceremony-${year}" aria-label="Награды ${year} года"${year===active?'':' hidden'}>
+     <div class="awardLists">
+       ${awardList(wins,'Победы',true)}
+       ${awardList(others,wins.length?'Другие номинации':'Номинации')}
+     </div>
+     <a href="#/awards/${year}">Все категории ${year}${icon('next',15)}</a>
+   </section>`
  }).join('')
  const label=victories?awardCount(victories,true)+(victories<total?' из '+total:''):awardCount(total)
  return `<details class="gameAwards"${open?' open':''}>
-   <summary>${icon('trophy',18)}<strong>The Game Awards</strong><abbr aria-hidden="true">TGA</abbr><span${victories?' class="hasWins"':''}>${label}</span>${icon('down',16)}</summary>
-   <div>${groups}</div>
+   <summary>${icon('cup',28)}
+     <strong>The Game Awards</strong>
+     ${multiple?'':`<span class="gameAwardYear">${active}</span>`}
+     <span class="gameAwardTotal${victories?' hasWins':''}">${multiple?'Всего ':''}${label}</span>
+     ${icon('down',17)}
+   </summary>
+   <div>${years}${groups}</div>
  </details>`
 }

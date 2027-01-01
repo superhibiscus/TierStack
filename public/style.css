@@ -1004,45 +1004,114 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .desc .inline{color:var(--fg);font-weight:550;text-decoration-color:var(--rim)}
 :root{--gold:#f3cf8f;--tint:#ffca6815;--stroke:#ffd27c3b}
 :root[data-theme=light]{--gold:#83500a;--stroke:#96631947;--tint:#ffbd3721}
+/* Keep the summary compact. All years share the game dialog's scroll area. */
 .gameAwards{
- margin:0 0 14px;border:1px solid var(--stroke);border-radius:16px;
- background:linear-gradient(112deg,var(--tint),transparent 78%) top/100% 46px no-repeat,var(--soft);
+ container-type:inline-size;margin:0 0 14px;border:1px solid var(--stroke);border-radius:18px;
+ background:linear-gradient(150deg,var(--soft),transparent 65%),color-mix(in srgb,var(--surface) 44%,transparent);
  box-shadow:inset 0 1px var(--shine);font-variant-numeric:tabular-nums
 }
 .gameAwards summary{
- min-height:44px;padding:7px 13px;gap:9px;font-size:.92rem;font-weight:570;
- border-radius:inherit;color:var(--fg)
+ display:grid;grid-template-columns:28px auto auto 1fr 17px;gap:10px;justify-content:normal;
+ min-height:50px;padding:8px 15px;border-radius:inherit;outline-offset:-3px;
+ background:radial-gradient(ellipse 75% 180% at 0 0,var(--tint),transparent),var(--glass);
+ transition:background-color .2s
 }
-.gameAwards summary strong{font-weight:inherit}
-.gameAwards abbr{display:none}
-.gameAwards summary svg:first-child,.gameAwards li b{color:var(--gold)}
-.gameAwards summary span{margin-left:auto;font-size:.84rem;font-weight:510;color:var(--grey);text-align:right}
-.gameAwards summary .hasWins{color:var(--gold)}
-.gameAwards summary svg:last-child{color:var(--grey)}
-.gameAwards>div{margin:0 14px 10px;animation:showGames .26s var(--ease)}
-.gameAwards h3{
- display:flex;align-items:center;gap:9px;font:550 .84rem var(--display);letter-spacing:-.02em;border-top:1px solid var(--line)
+.gameAwards summary:hover{opacity:1}
+@media(hover:hover) and (pointer:fine){
+ .gameAwards summary:hover{background-color:var(--active)}
 }
-.gameAwards h3 span,.gameAwards small{color:var(--grey);font:430 .79rem var(--font);letter-spacing:0}
-.gameAwards h3 a{
- display:inline-flex;align-items:center;gap:3px;margin-left:auto;min-height:44px;color:var(--grey);
- font:510 .79rem var(--font);letter-spacing:0;border-radius:6px
+.gameAwards[open] summary{border-radius:17px 17px 0 0;box-shadow:0 1px var(--line)}
+.gameAwards summary strong{font-size:.98rem;font-weight:625;letter-spacing:-.02em}
+.gameAwards .winnerCup{filter:drop-shadow(0 3px 6px #f4a73922)}
+.gameAwards summary>svg:last-child{color:var(--grey);transition:transform .26s var(--ease)}
+.gameAwardYear{font-weight:460;color:var(--grey);font-size:.88rem}
+.gameAwardTotal{
+ grid-column:4;justify-self:end;font-size:.84rem;font-weight:535;color:var(--grey);text-wrap:balance;
+ padding:4px 10px;border-radius:10px;background:var(--soft)
 }
-.gameAwards h3 a:is(:hover,:focus-visible){color:var(--gold)}
-.gameAwards ul{list-style:none;padding:0;margin:0}
-.gameAwards section+section{margin-top:7px}
-.gameAwards li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;padding:5px 0;font-size:.88rem;line-height:1.35}
-.gameAwards li+li{border-top:1px solid color-mix(in srgb,var(--line) 54%,transparent)}
-.gameAwards li small{display:block;margin-top:2px}
-.gameAwards li>:last-child{flex:none;white-space:nowrap}
-.gameAwards li>span:last-child{color:var(--muted);font-size:.79rem}
-.gameAwards li b{display:flex;align-items:center;gap:5px;font-size:.76rem;font-weight:560;background:var(--tint);padding:3px 8px;border-radius:7px}
+.gameAwardTotal.hasWins{color:var(--gold);background:var(--tint)}
+.gameAwards>div{padding:14px 15px 2px}
+.gameAwardYears{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));gap:4px;
+ min-width:0;margin:0 0 14px;border:1px solid var(--line);border-radius:15px;
+ padding:3px;background:var(--inset)
+}
+.gameAwardYears label{position:relative;cursor:pointer;min-width:0}
+.gameAwardYears input{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;opacity:0}
+.gameAwardYears span{
+ display:grid;place-items:center;min-height:44px;border-radius:11px;color:var(--grey);
+ font:520 .8rem var(--display);letter-spacing:-.015em;transition:background-color .2s,color .2s
+}
+.gameAwardYears input:checked+span{color:var(--gold);background:var(--tint);box-shadow:inset 0 0 0 1px var(--stroke)}
+.gameAwardYears input:focus-visible+span{outline:2px solid var(--focus);outline-offset:-2px}
+@media(hover:hover){.gameAwardYears input:not(:checked):hover+span{background:var(--soft)}}
+@media(forced-colors:active){.gameAwardYears input:checked+span{border:2px solid Highlight}}
+.gameAwardSeason{animation:showGames .26s var(--ease)}
+.awardLists{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.awardList{
+ --accent:var(--grey);background:var(--soft);border:1px solid var(--line);
+ border-radius:14px;padding:12px 14px;min-width:0
+}
+.awardList.awardWins{
+ --accent:var(--gold);border-color:var(--stroke);
+ background:linear-gradient(155deg,var(--tint),transparent),color-mix(in srgb,var(--tint) 48%,transparent)
+}
+.awardList h3{
+ display:flex;align-items:center;gap:8px;margin-bottom:7px;color:var(--accent);
+ font-size:.85rem;font-weight:600;line-height:1.28;letter-spacing:0
+}
+.awardList h3 span{
+ display:grid;place-items:center;min-width:21px;min-height:21px;padding-inline:5px;border-radius:7px;
+ font-size:.78rem;background:color-mix(in srgb,var(--accent) 12%,transparent)
+}
+.awardList ul{display:grid;list-style:none;padding:0;margin:0;align-content:start}
+.awardList li{
+ display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;align-items:start;
+ font-size:.9rem;line-height:1.35;padding:7px 0;text-wrap:pretty
+}
+.awardList li+li{border-top:1px solid var(--line)}
+.awardList li::before{
+ content:"";justify-self:center;width:5px;height:5px;transform:rotate(45deg);border-radius:1px;
+ background:var(--muted);opacity:.68;margin-top:.5em
+}
+.awardWins li::before{background:var(--gold);opacity:1;box-shadow:0 0 7px var(--stroke)}
+.awardList li:last-child{padding-bottom:1px}
+.awardList small{display:block;color:var(--grey);font-size:.82rem;margin-top:3px}
+.gameAwardSeason>a{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;
+ font-size:.84rem;font-weight:510;color:var(--grey);border-radius:12px;outline-offset:-3px
+}
+.gameAwardSeason>a:is(:hover,:focus-visible){color:var(--gold)}
+@container (max-width:31rem){
+ .awardLists{grid-auto-flow:row;gap:10px}
+ .gameAwards>div{padding:10px 10px 1px}
+ .awardList{padding:11px 12px}
+ .awardList li{font-size:.875rem;padding-block:6px}
+ .gameAwardYears{grid-template-columns:repeat(auto-fit,minmax(3.5rem,1fr));margin-bottom:10px}
+ .gameAwardYears span{font-size:.75rem}
+}
+@container (max-width:26rem){
+ .gameAwards summary{
+  grid-template-columns:28px auto 1fr 17px;column-gap:9px;row-gap:2px;
+  line-height:1.3;padding:9px 12px
+ }
+ .gameAwards .winnerCup{grid-row:1/3}
+ .gameAwards summary strong{grid-column:2/4;font-size:.94rem}
+ .gameAwards summary>svg:last-child{grid-area:1/4/3}
+ .gameAwardYear,.gameAwardTotal{font-size:.82rem}
+ .gameAwardYear{grid-area:2/2}
+ .gameAwardTotal,.gameAwardTotal.hasWins{grid-area:2/2/3/4;background:none;padding:0;justify-self:start}
+ .gameAwardYear+.gameAwardTotal{grid-column:3;display:flex;align-items:center;gap:9px}
+ .gameAwardYear+.gameAwardTotal::before{content:"";width:3px;height:3px;border-radius:50%;background:var(--muted)}
+}
+@container (max-width:13rem){
+ .gameAwards summary{row-gap:7px}
+ .gameAwards .winnerCup,.gameAwards summary>svg:last-child{grid-row:1}
+ .gameAwardYear{grid-column:1/3}
+ .gameAwardTotal,.gameAwardTotal.hasWins{grid-column:1/-1}
+ .gameAwardYear+.gameAwardTotal{grid-column:3/-1}
+}
 .gameAwards~#rating:has(.sharedRating){margin-top:12px;padding-top:8px}
-@media(max-width:355px){
- .gameAwards summary strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .gameAwards abbr{display:inline}
- .gameAwards h3 span{display:none}
-}
 #rating{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
 #rating .bar{min-height:44px}
 #rateLabel{font-size:1.15rem;font-weight:610}
@@ -1158,13 +1227,6 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .aboutGame:has(.art img) .gameSources{margin-left:-98px;margin-top:12px}
  .gameDialog .desc{font-size:.9rem;line-height:1.52}
  .gameAwards{margin-bottom:11px}
- .gameAwards summary{padding-inline:10px;gap:6px;font-size:.85rem}
- .gameAwards summary span{font-size:.78rem}
- .gameAwards>div{margin-inline:11px}
- .gameAwards li{font-size:.84rem;gap:8px}
- .gameAwards li b,.gameAwards li>span:last-child{font-size:.74rem}
- .gameAwards h3 span,.gameAwards h3 a{font-size:.74rem}
- .gameAwards li b{padding-inline:6px}
  #rating{margin-top:14px;padding-top:4px}
  #rateLabel{font-size:1.05rem}
  .rate{gap:7px;margin:4px 0 11px}
@@ -1185,7 +1247,6 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 }
 @media(max-width:380px){
  .gameDialog{--gutter:16px;width:calc(100% - 16px)}
- .gameAwards summary{font-size:.81rem}
  .gameSources{gap:6px}
  .mc{font-size:.8rem}
  .systems+.mc:before{margin-right:0}

@@ -661,10 +661,15 @@ test('В карточке TGA различаются победы, номина�
  const alan=gameAwards(byId.get('walanwake2'))
  assert.match(alan,/3 победы из 8/)
  assert.equal((alan.match(/<li>/g)||[]).length,8)
- assert.equal((alan.match(/Победа/g)||[]).length,3)
- assert.match(alan,/Лучшая режиссура/)
- assert.match(alan,/Melanie Liburd/)
- assert.match(alan,/Игра года<.*?Номинант/s)
+ const [wins,others]=alan.split('Другие номинации')
+ assert.ok(wins.includes('Победы <span>3</span>'))
+ assert.equal(wins.split('<li>').length-1,3)
+ assert.equal(others.split('<li>').length-1,5)
+ assert.match(wins,/Лучшая режиссура/)
+ assert.doesNotMatch(wins,/Игра года|Melanie Liburd/)
+ assert.match(others,/Игра года/)
+ assert.ok(others.includes('<small>Melanie Liburd</small>'))
+ assert.doesNotMatch(alan,/gameAwardYears/)
  assert.doesNotMatch(alan,/<details[^>]* open/)
  const multi=gameAwards(byId.get('1091500'))
  assert.ok(multi.indexOf('2023')>=0&&multi.indexOf('2023')<multi.indexOf('2021'))
@@ -678,6 +683,34 @@ test('В карточке TGA различаются победы, номина�
  assert.match(description(byId.get('1971870'),'MK'),/2 номинации/)
  assert.equal(awardCount(11,true),'11 побед')
  assert.equal(awardCount(21),'21 номинация')
+ `)
+})
+test('Карточка TGA показывает только выбранный год и непустые группы категорий',()=>{
+ editorTest(`
+ for(const [id,seasons] of awardsById){
+   const game=byId.get(id)
+   const selected=seasons.at(-1)[0]
+   const html=gameAwards(game,true,selected)
+   assert.ok(html.includes('class="gameAwards" open'))
+   assert.equal(html.split('type="radio"').length-1,seasons.length>1?seasons.length:0)
+   if(seasons.length>1){
+     assert.ok(html.includes('aria-controls="ceremony-'+selected+'" checked'))
+     const latest=gameAwards(game,false,1999)
+     assert.ok(latest.includes('aria-controls="ceremony-'+seasons[0][0]+'" checked'))
+   }
+   const panels=html.split('<section class="gameAwardSeason"').slice(1)
+   assert.equal(panels.length,seasons.length)
+   seasons.forEach(([year,wins,others],i)=>{
+     const panel=panels[i]
+     assert.equal(panel.split('>')[0].includes(' hidden'),year!==selected)
+     assert.ok(panel.includes('id="ceremony-'+year+'"'))
+     assert.ok(panel.includes('href="#/awards/'+year+'"'))
+     assert.equal(panel.split('<li>').length-1,wins.length+others.length)
+     assert.equal(panel.includes('Победы <span>'),wins.length>0)
+     assert.equal(panel.includes('Другие номинации <span>'),!!(wins.length&&others.length))
+     assert.equal(panel.includes('Номинации <span>'),!wins.length)
+   })
+ }
  `)
 })
 test('Выбор года TGA показывает все церемонии и возвращает фокус после выбора',()=>{
