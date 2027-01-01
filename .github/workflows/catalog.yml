@@ -1,0 +1,37 @@
+name: Refresh game catalog
+
+on:
+  schedule:
+    - cron: '17 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-game-catalog
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/sync.mjs
+      - run: node --test scripts/*.test.mjs scripts/test.mjs
+      - name: Publish only the validated index
+        run: |
+          git add -- public/games/*.json
+          if git diff --cached --quiet; then
+            echo "Catalog is up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Обновить каталог игр за $(date -u +%Y-%m)"
+          git push origin HEAD:main
