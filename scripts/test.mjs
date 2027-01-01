@@ -820,6 +820,50 @@ test('Карточки TGA объединяют победы по игре и н
  assert.ok(content.indexOf('Neil Newbon')<content.indexOf('Остальные номинанты'))
  `)
 })
+test('Популярные релизы TGA отсортированы по числу оценок, поиск видит всех участников',()=>{
+ editorTest(`
+ for(const year of awardYears()){
+   const groups=ceremony(year),top=archiveGamesForYear(groups,year)
+   assert.equal(top.length,18)
+   assert.equal(new Set(top.map(g=>g.name)).size,18)
+   assert.ok(top.every((g,i)=>g.releaseYear===year&&g.name!==groups[0].winner.name&&
+     igdbVotes[g.name]>0&&(!i||igdbVotes[top[i-1].name]>=igdbVotes[g.name])))
+   const other=ceremonyGames(groups).find(g=>!top.some(t=>t.name===g.name)&&g.name!==groups[0].winner.name)
+   assert.ok(archiveGamesForYear(groups,year,norm(other.name)).some(g=>g.name===other.name))
+   assert.ok(matchingGroups(groups,norm(other.name)).length)
+   assert.equal(matchingGroups(groups,'').length,groups.length)
+ }
+ assert.equal(archiveGamesForYear(ceremony(2023),2023,norm('Melanie Liburd'))[0].name,'Alan Wake 2')
+ assert.equal(archiveGamesForYear(ceremony(2026),2026,norm('вульверин'))[0].id,'wmarvelswolverine')
+ assert.ok(archiveGamesForYear(ceremony(2025),2025).some(g=>g.name==='Hollow Knight: Silksong'))
+ `)
+})
+test('Wolverine и другие вертикальные обложки заполняют полку и PNG, фоновый слой нужен только для широких',()=>{
+ editorTest(`
+ for(const [w,h] of [[264,352],[285,348],[300,450]])assert.equal(wideCover({naturalWidth:w,naturalHeight:h}),false)
+ for(const [w,h] of [[400,400],[460,215]])assert.equal(wideCover({naturalWidth:w,naturalHeight:h}),true)
+ for(const id of ['wmarvelswolverine','pUP9000-PPSA03671_00-MARVELSWOLVERINE']){
+   const game=entry({id,rank:'10'})
+   assert.equal(game.id,id)
+   assert.ok(coverSources(game)[0].endsWith('/cob5mk.jpg'))
+   assert.equal(coverSources(game)[1],'covers/wmarvelswolverine.webp')
+ }
+ for(const name of Object.keys(archiveSteamPosters)){
+   const record=awardRecords.find(r=>r[0]===name)
+   const markup=awardPoster({name,id:record[2]})
+   assert.ok(markup.includes('src="https://shared.akamai.steamstatic.com/')&&markup.includes('data-fallback='),name)
+ }
+ for(const [key,code] of Object.entries(awardBackups)){
+   const [name,,id]=awardRecords.find(([name,,id])=>(id||name)===key)
+   const markup=awardPoster({name,id})
+   assert.ok(markup.split('data-fallback=')[1]?.includes(igdbCover(code)),name)
+ }
+ const sources=coverSources(byId.get('2050650'))
+ assert.equal(sources[0],'covers/2050650.webp')
+ assert.ok(sources.includes(igdbCover('co6bo0')))
+ assert.ok(!coverSources({id:'uZZZZZZZZZZZ',name:'12 Minutes'}).length)
+ `)
+})
 test('Результаты TGA отделяют победы от остальных номинаций и выделяют нужную роль',()=>{
  editorTest(`
  for(const year of awardYears()){

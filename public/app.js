@@ -44,6 +44,7 @@ const statusMeta={
 }
 const shelfTitle=id=>statusMeta[id]?.label||id
 const paths={
+ flame:'M12 2c1 5-4 6-3 10-1.6-.7-2.6-2-2.8-3.8A8 8 0 1 0 20 14c0-5.3-4.3-9.5-8-12Zm0 20a3.5 3.5 0 0 1-3.5-3.5c0-2 2-3.1 3.5-5.5 1.5 2.4 3.5 3.5 3.5 5.5A3.5 3.5 0 0 1 12 22Z',
  controller:'M7 6h10c2 0 3 2 3.5 4l1.5 7a2.5 2.5 0 0 1-4.3 2L15 16H9l-2.7 3A2.5 2.5 0 0 1 2 17l1.5-7C4 8 5 6 7 6Zm-.5 5.5h4M8.5 9.5v4M15 12.5h.2M17 10.5h.2',
  categories:'M3.5 3.5h6v6h-6zM14.5 3.5h6v6h-6zM3.5 14.5h6v6h-6zM14.5 14.5h6v6h-6z',
  captions:'M4 5h16M4 10h16M4 15h11M4 20h8',
@@ -634,21 +635,23 @@ window.addEventListener('storage',event=>{
    $('.status').textContent='Список изменился в другой вкладке. Твои правки сохранятся отдельно.'
  }
 })
-function posterMarkup(title,[url,...rest],eager){
+function posterMarkup(title,[url,...rest],eager,frame){
  const backup=rest.length?` data-fallback="${esc(rest.join(' '))}"`:''
- const image=url?`<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(url)}"${backup}>`:''
+ const framing=frame?` data-frame="${esc(frame)}"`:''
+ const image=url?`<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(url)}"${framing}${backup}>`:''
  return `<span class="art" aria-hidden="true"><span>${esc(title)}</span>${image}</span>`
 }
 function art(g,full=false){
  return posterMarkup(g.name,offlineFile&&g.local?[coverURL(g)]:coverSources(g),full)
 }
-// Preserve the full illustration if it is too wide to crop as a portrait.
-const wideCover=img=>img.naturalWidth>img.naturalHeight*.74
+// Fill the card with portrait art, including IGDB's 3:4 and older PS box covers.
+// Only square and landscape art needs a separate background (also used in PNG).
+const wideCover=img=>img.naturalWidth>=img.naturalHeight*.9
 document.addEventListener('load',e=>{
  const img=e.target
  if(img.tagName!=='IMG'||!img.matches('.art > img'))return
  img.classList.add('loaded')
- if(!wideCover(img))return
+ if(!wideCover(img)||['level','meaning','quasar','liff'].includes(img.dataset.frame))return
  const layer=img.previousElementSibling
  layer.style.backgroundImage='url("'+img.currentSrc+'")'
  layer.classList.add('artBackdrop')
@@ -663,6 +666,7 @@ document.addEventListener('error',e=>{
  if(!img.closest('.art'))return
  if(!img.dataset.fallback)return img.remove()
  const [next,...rest]=img.dataset.fallback.split(' ')
+ delete img.dataset.frame
  img.dataset.fallback=rest.join(' ')
  img.src=next
 },true)

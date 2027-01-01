@@ -73,13 +73,17 @@ const steamPortraits={
  40800:'co276m',405640:'co2hqv',1807460:'co5d8p',1262540:'co20a2',
  1962663:'co20o8',3606480:'co9xwv'
 }
+const igdbCover=code=>'https://images.igdb.com/igdb/image/upload/t_cover_big/'+code+'.jpg'
 function coverSources(g,source=coverURL(g),portrait=g.portrait){
  const urls=new Set()
  const id=g.coverId||g.id
  portrait??=steamPortraits[id]
- if(portrait&&/^co[a-z0-9]+$/.test(portrait))urls.add('https://images.igdb.com/igdb/image/upload/t_cover_big/'+portrait+'.jpg')
+ if(portrait&&/^co[a-z0-9]+$/.test(portrait))urls.add(igdbCover(portrait))
  const steam=/^\d{1,10}$/.test(id)
  if(source&&(!steam||!source.endsWith('/header.jpg')))urls.add(source)
+ // The awards file is optional in the editor. Only archive-only entries lack a store ID.
+ const spare=typeof awardBackups!=='undefined'&&awardBackups[id||g.name]
+ if(spare&&/^co[a-z0-9]+$/.test(spare))urls.add(igdbCover(spare))
  if(steam){
    urls.add(steamArt(id,'library_600x900.jpg'))
    urls.add(steamArt(id,'portrait.png'))

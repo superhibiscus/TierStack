@@ -21,6 +21,7 @@
 - **Карточки игр.** Листай игры одной полки стрелками или свайпом. В карточке можно прочитать описание, посмотреть жанр, платформы и доступные оценки Metacritic. Там же найдёшь похожие игры и другие части серии.
 - **Личная статистика.** Посмотри, сколько игр ты прошёл и какие жанры выбираешь чаще всего. Если ставишь оценки по десятибалльной шкале, увидишь и средний балл.
 - **Сюжетные хиты.** Подборка из недельного чарта Steam поможет выбрать следующую одиночную игру с упором на сюжет.
+- **The Game Awards.** Во вкладке «Популярные» собраны 18 номинантов, вышедших в год церемонии и получивших больше всего пользовательских оценок на [IGDB](https://www.igdb.com/) среди игр с доступными данными. Использован срез за январь 2027 года. Игра года вынесена на баннер. В поиске и во вкладке «По категориям» доступны все участники.
 
 <details>
 <summary>Посмотреть карточку игры, подписи к оценкам и статистику</summary>
@@ -44,7 +45,7 @@
 <details>
 <summary>Источники и лицензии</summary>
 
-Дополнительные обложки взяты из [IGDB](https://www.igdb.com/), архива [The Game Awards](https://thegameawards.com/) и со страниц разработчиков на [itch.io](https://itch.io/).
+Дополнительные обложки взяты из [IGDB](https://www.igdb.com/), архива [The Game Awards](https://thegameawards.com/) и со страниц разработчиков на itch.io, включая [From Light](https://faffinabout.itch.io/from-light).
 
 Источники данных и изображений — Steam Store, SteamSpy, PlayStation Store, Microsoft Store, [Metacritic](https://www.metacritic.com/) и Wikipedia. Дополнительные источники оценок — [Steam Games Dataset](https://huggingface.co/datasets/FronkonGames/steam-games-dataset), [Top Video Games 1995–2021](https://www.kaggle.com/datasets/deepcontractor/top-video-games-19952021-metacritic) и [Top PC Games](https://www.kaggle.com/datasets/alyahmedts13/top-pc-games-metacritic-vs-steam-popularity).
 
