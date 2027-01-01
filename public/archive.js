@@ -52,11 +52,22 @@ function awardPoster(item,eager=false){
  return `<span class="art" aria-hidden="true"><span>${esc(initials)}</span>${src?
    `<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(src)}">`:''}</span>`
 }
-// A fixed stencil keeps both bands still. Only the light passing through it moves.
+// Each band narrows towards the trough. Three periods cover the whole viewBox
+// while the browser moves the path by exactly one period, with no reset seam.
+function awardWave(period,lower){
+ const quarter=period/4,half=period/2
+ // Split alternating strands so small screens can show just one set.
+ const paths=['','']
+ for(let i=0;i<24;i++){
+   const x=lower?-80+3*i:-2*i
+   const crest=lower?98+4*i:42+5*i
+   const depth=(lower?253+2*i:184+2*i)-crest
+   const cycle=`c${quarter} 0 ${quarter} ${depth} ${half} ${depth}s${quarter} ${-depth} ${half} ${-depth}`
+   paths[i%2]+=`M${x} ${crest}${cycle.repeat(3)}`
+ }
+ return `<g class="threadWave" style="--period:${period}px"><path d="${paths[0]}"/><path d="${paths[1]}"/></g>`
+}
 function awardRibbons(){
- const strands=Array.from({length:24},(_,i)=>i)
- const high=strands.map(i=>`M-20 ${299+i*6} C280 ${467-i*2} 390 ${-35+i*10} 720 ${133+i*4} S1070 ${312-i*12} 1280 ${-40-i*3}`).join('')
- const low=strands.map(i=>`M120 ${130+i*12} C380 ${320+i*9} 550 ${401-i*4} 830 ${222+i*5} S1110 ${-20+i*11} 1280 ${136+i*9}`).join('')
  return `<svg class="awardRibbons" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
    <defs>
      <linearGradient id="goldThread">
@@ -75,8 +86,8 @@ function awardRibbons(){
        <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
      </linearGradient>
      <mask id="threadMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="320">
-       <g fill="none" stroke="white" stroke-width=".92">
-         <path d="${high}"/><path d="${low}" opacity=".57"/>
+       <g class="threadSwell" fill="none" stroke="white" stroke-width="1">
+         ${awardWave(900,false)}${awardWave(1100,true)}
        </g>
      </mask>
    </defs>
@@ -118,8 +129,18 @@ function awardSpotlight(group){
    </div>
  </section>`
 }
-// Track only mouse movement inside this banner. No render loop while the pointer is still.
+// Pause the decorative layers while the banner is offscreen, including after a year change.
+const awardVisibility=typeof IntersectionObserver==='function'&&new IntersectionObserver((entries,observer)=>{
+ for(const {target,isIntersecting} of entries){
+   if(target.isConnected)target.classList.toggle('offscreen',!isIntersecting)
+   else observer.unobserve(target)
+ }
+})
 function followWinner(feature){
+ if(awardVisibility){
+   awardVisibility.disconnect()
+   awardVisibility.observe(feature)
+ }
  const covers=feature.querySelector('.finalistStack')
  const mouse=matchMedia('(hover:hover) and (pointer:fine)')
  let frame=0
