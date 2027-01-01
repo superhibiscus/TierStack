@@ -52,23 +52,38 @@ function awardPoster(item,eager=false){
  return `<span class="art" aria-hidden="true"><span>${esc(initials)}</span>${src?
    `<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(src)}">`:''}</span>`
 }
-// Draw each ribbon as one path. Motion only transforms the two layers, never the individual curves.
+// A fixed stencil keeps both bands still. Only the light passing through it moves.
 function awardRibbons(){
  const strands=Array.from({length:24},(_,i)=>i)
  const high=strands.map(i=>`M-20 ${299+i*6} C280 ${467-i*2} 390 ${-35+i*10} 720 ${133+i*4} S1070 ${312-i*12} 1280 ${-40-i*3}`).join('')
  const low=strands.map(i=>`M120 ${130+i*12} C380 ${320+i*9} 550 ${401-i*4} 830 ${222+i*5} S1110 ${-20+i*11} 1280 ${136+i*9}`).join('')
- return `<svg class="awardRibbons" viewBox="0 0 1200 320" preserveAspectRatio="none" fill="none" stroke="url(#goldThread)" aria-hidden="true">
+ return `<svg class="awardRibbons" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
    <defs>
      <linearGradient id="goldThread">
        <stop stop-color="currentColor" stop-opacity="0"/>
        <stop offset=".28" stop-color="currentColor" stop-opacity=".16"/>
-       <stop offset=".49" stop-color="currentColor" stop-opacity=".95"/>
+       <stop offset=".49" stop-color="currentColor" stop-opacity=".7"/>
        <stop offset=".69" stop-color="currentColor" stop-opacity=".24"/>
-       <stop offset=".88" stop-color="currentColor"/>
+       <stop offset=".88" stop-color="currentColor" stop-opacity=".75"/>
        <stop offset="1" stop-color="currentColor" stop-opacity=".4"/>
      </linearGradient>
+     <linearGradient id="threadLight" x2="1" y2=".12" class="threadHighlight">
+       <stop stop-color="currentColor" stop-opacity="0"/>
+       <stop offset=".34" stop-color="currentColor" stop-opacity=".38"/>
+       <stop offset=".52" stop-color="currentColor"/>
+       <stop offset=".72" stop-color="currentColor" stop-opacity=".25"/>
+       <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+     </linearGradient>
+     <mask id="threadMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="320">
+       <g fill="none" stroke="white" stroke-width=".92">
+         <path d="${high}"/><path d="${low}" opacity=".57"/>
+       </g>
+     </mask>
    </defs>
-   <path d="${high}"/><path d="${low}"/>
+   <g mask="url(#threadMask)">
+     <rect width="1200" height="320" fill="url(#goldThread)"/>
+     <rect class="threadLight" width="580" height="320" x="-280" fill="url(#threadLight)"/>
+   </g>
  </svg>`
 }
 function finalistStack({winner,nominees}){
@@ -105,6 +120,7 @@ function awardSpotlight(group){
 }
 // Track only mouse movement inside this banner. No render loop while the pointer is still.
 function followWinner(feature){
+ const covers=feature.querySelector('.finalistStack')
  const mouse=matchMedia('(hover:hover) and (pointer:fine)')
  let frame=0
  feature.onpointermove=event=>{
@@ -113,56 +129,96 @@ function followWinner(feature){
      frame=0
      const box=feature.getBoundingClientRect()
      if(!box.width||!box.height)return
-     feature.style.setProperty('--aim-x',((event.clientX-box.left)/box.width-.5).toFixed(3))
-     feature.style.setProperty('--aim-y',((event.clientY-box.top)/box.height-.5).toFixed(3))
+     covers.style.setProperty('--aim-x',((event.clientX-box.left)/box.width-.5).toFixed(3))
+     covers.style.setProperty('--aim-y',((event.clientY-box.top)/box.height-.5).toFixed(3))
    })
  }
  feature.onpointerleave=feature.onpointercancel=()=>{
    cancelAnimationFrame(frame)
    frame=0
-   feature.style.removeProperty('--aim-x')
-   feature.style.removeProperty('--aim-y')
+   covers.style.removeProperty('--aim-x')
+   covers.style.removeProperty('--aim-y')
  }
 }
-function participantList(group,q=''){
- return `<ul class="awardPeople">${[group.winner,...group.nominees].map(item=>{
+function participantList(group,q='',selected){
+ const row=item=>{
    const won=item===group.winner
-   return `<li${q&&awardMatch(item,q)?' class="matched"':''}>
-     ${awardPoster(item)}<span>${nomineeName(item)}</span>
-     ${won?`<b>${icon('trophy',15)}Победа</b>`:''}
+   const match=selected===item||(q&&awardMatch(item,q))
+   return `<li${match?' class="matched"':''}${selected===item?' aria-current="true"':''}>
+     ${awardPoster(item)}
+     <div>${won?`<b>${icon('trophy',16)}Победитель</b>`:''}<span>${nomineeName(item)}</span></div>
    </li>`
- }).join('')}</ul>`
+ }
+ return `<div class="awardPeople">
+   <ul class="winningEntry">${row(group.winner)}</ul>
+   ${selected?'<h4>Остальные номинанты</h4>':'<h3>Остальные номинанты</h3>'}
+   <ul class="otherEntries">${group.nominees.map(row).join('')}</ul>
+ </div>`
+}
+function awardHeader(heading,year,game){
+ return `<header class="awardIdentity">
+   ${game?awardPoster(game,true):icon('cup',46)}
+   <div>
+     <div class="awardEdition">The Game Awards · ${year}</div>
+     ${heading}
+     ${game?`<div class="awardTally">
+       ${game.wins?`<span>${icon('trophy',16)}${awardCount(game.wins,true)}</span>`:''}
+       <span>${icon('stack',16)}${awardCount(game.total)}</span>
+     </div>`:''}
+   </div>
+ </header>`
 }
 function showCategory(group,year,q){
  popup('award',group.label,heading=>`
-   <div class="awardEdition">The Game Awards · ${year}</div>
-   ${heading}${participantList(group,q)}`)
+   ${awardHeader(heading,year)}
+   <div class="awardScroll" tabindex="0" role="region" aria-label="Участники категории">${participantList(group,q)}</div>`)
 }
-function showWinner(game,groups,year){
+function gameHonors(game,groups){
  const honors=[]
  for(const group of groups){
    for(const entry of [group.winner,...group.nominees]){
      if(entry.name===game.name)honors.push({entry,group,won:entry===group.winner})
    }
  }
- honors.sort((a,b)=>Number(b.won)-Number(a.won))
- popup('award',game.name,heading=>`
-   <div class="awardIdentity">${awardPoster(game,true)}
-     <div><div class="awardEdition">The Game Awards · ${year}</div>${heading}</div>
-   </div>
-   <div class="awardHonors">${honors.map(({entry,group,won},index)=>`
-     <details>
+ return honors.sort((a,b)=>Number(b.won)-Number(a.won))
+}
+function honorGroups(honors){
+ return honors.map(({entry,group,won},index)=>{
+   const start=!index||honors[index-1].won!==won
+   const label=won?'Победы':index?'Другие номинации':'Номинации'
+   const expanded=index===0&&honors.length<=2
+   return `${start?`<h3 class="honorLabel${won?' victories':''}">${icon(won?'trophy':'stack',16)}${label}</h3>`:''}
+     <details name="honor"${expanded?' open':''}>
        <summary>
          <span>${esc(group.label)}${entry.person?`<small>${esc(entry.person)}</small>`:''}</span>
-         ${won?`<b>${icon('trophy',15)}Победа</b>`:'<small>Номинант</small>'}${icon('down',16)}
+         ${icon('down',18)}
        </summary>
-       <div data-honor="${index}"></div>
-     </details>`).join('')}
-   </div>`)
- // Load the other covers only when the user asks for this category.
- $('.awardHonors').addEventListener('toggle',event=>{
-   const slot=event.target.querySelector('[data-honor]')
-   if(slot&&event.target.open&&!slot.childElementCount)slot.innerHTML=participantList(honors[slot.dataset.honor].group)
+       <div data-honor="${index}">${expanded?participantList(group,'',entry):''}</div>
+     </details>`
+ }).join('')
+}
+function showWinner(game,groups,year){
+ const honors=gameHonors(game,groups)
+ popup('award',game.name,heading=>`
+   ${awardHeader(heading,year,game)}
+   <div class="awardScroll awardHonors">${honorGroups(honors)}</div>`)
+ const list=$('.awardHonors')
+ list.addEventListener('toggle',event=>{
+   const row=event.target
+   if(!row.open)return
+   // Keep one category open even on browsers without native details grouping.
+   for(const other of list.querySelectorAll('details[open]'))if(other!==row)other.open=false
+   const slot=row.querySelector('[data-honor]')
+   if(!slot.childElementCount){
+     const {entry,group}=honors[slot.dataset.honor]
+     slot.innerHTML=participantList(group,'',entry)
+   }
+   // Reveal the expanded content inside the dialog without moving the page or the header.
+   const viewport=getComputedStyle(list).overflowY==='visible'?list.parentElement:list
+   const top=row.getBoundingClientRect().top-viewport.getBoundingClientRect().top
+   const overflow=top+row.offsetHeight-viewport.clientHeight+10
+   if(top<0)viewport.scrollTop+=top-6
+   else if(overflow>0&&top>6)viewport.scrollBy({top:Math.min(top-6,overflow),behavior:reduced.matches?'instant':'smooth'})
  },true)
 }
 function archiveCard(item,byCategory,index,q){

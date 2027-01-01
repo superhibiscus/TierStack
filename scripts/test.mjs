@@ -782,7 +782,32 @@ test('Карточки TGA объединяют победы по игре и н
  const content=participantList(group)
  assert.match(content,/Neil Newbon/)
  assert.match(content,/Melanie Liburd/)
- assert.equal(content.split('Победа').length,2)
+ assert.equal(content.split('Победитель').length,2)
+ assert.equal(content.split('Остальные номинанты').length,2)
+ assert.ok(content.indexOf('Neil Newbon')<content.indexOf('Остальные номинанты'))
+ `)
+})
+test('Результаты TGA отделяют победы от остальных номинаций и выделяют нужную роль',()=>{
+ editorTest(`
+ for(const year of awardYears()){
+   const groups=ceremony(year)
+   for(const game of ceremonyGames(groups)){
+     const honors=gameHonors(game,groups)
+     assert.equal(honors.length,game.total)
+     assert.equal(honors.filter(h=>h.won).length,game.wins)
+     assert.ok(honors.every((h,i)=>h.won===(i<game.wins)))
+     const html=honorGroups(honors)
+     assert.equal(html.split('<summary>').length-1,game.total)
+     assert.equal(html.split('name="honor" open').length-1,Number(game.total<=2))
+     assert.equal(html.includes('Другие номинации'),game.wins>0&&game.wins<game.total)
+     assert.equal(html.split('class="awardPeople"').length-1,Number(game.total<=2))
+   }
+ }
+ const group=ceremony(2023).find(g=>g.key==='acting')
+ const actor=group.nominees.find(n=>n.person==='Melanie Liburd')
+ const actors=participantList(group,'',actor)
+ assert.equal(actors.split('aria-current="true"').length,2)
+ assert.ok(actors.split('aria-current="true"')[1].split('</li>')[0].includes('Melanie Liburd'))
  `)
 })
 test('Баннер игры года показывает итоги именно этой церемонии и два разных действия',()=>{

@@ -59,7 +59,7 @@ html:has(body.editing){scrollbar-gutter:stable}
  }
  @supports not selector(::-webkit-scrollbar){
   :root{scrollbar-color:var(--scroll-thumb) transparent}
-  :is(dialog,.gameDialog .dialogBody,aside,.statsDetails,.tray,.matches,.family,.similar){scrollbar-width:thin}
+  :is(dialog,.gameDialog .dialogBody,aside,.awardScroll,.statsDetails,.tray,.matches,.family,.similar){scrollbar-width:thin}
  }
 }
 body,h1,h2,h3,p{margin:0}
@@ -1260,14 +1260,14 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 [data-theme=light] .awardFeature{--metal:#a25c05;--star:#975f0b;--halo:#f2ac482e;--base:#fffaf1}
 .awardRibbons{
  position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:-1;
- color:var(--metal);stroke-width:.86;opacity:.74;transform-origin:75% 50%;
- mask-image:linear-gradient(90deg,transparent 34%,#0001 43%,#000 59%);
- transition:transform .75s var(--pop-ease),opacity .5s
+ color:var(--metal);opacity:.77;
+ mask-image:linear-gradient(90deg,transparent 34%,#0001 43%,#000 59%)
 }
-.awardRibbons path{transform-origin:75% 50%;animation:ribbonIn 4.5s cubic-bezier(.16,.76,.32,1) backwards}
-.awardRibbons path:last-child{opacity:.55;animation-name:ribbonOut}
-@keyframes ribbonIn{from{transform:translateY(9%) rotate(9deg) scaleY(.65)}}
-@keyframes ribbonOut{from{transform:translateY(-5%) rotate(-12deg) scaleY(1.3)}}
+.threadHighlight{color:#fff3cb}
+[data-theme=light] .threadHighlight{color:#75400a}
+.threadLight{animation:threadGlide 8s linear -1.5s infinite}
+body:has(dialog[open]) .threadLight{animation-play-state:paused}
+@keyframes threadGlide{to{transform:translateX(1500px)}}
 .awardCopy{grid-area:1/1;padding:32px 0 32px clamp(28px,3.55vw,52px);min-width:0}
 .awardKicker{
  color:var(--gold);gap:13px;font-size:.86rem;font-weight:690;text-transform:uppercase;letter-spacing:.16em;
@@ -1282,7 +1282,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .awardActions button{font-size:.96rem;white-space:nowrap;min-height:50px}
 .winnerAction,.finalists{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 20px}
 /* Stretch just the hit area. Only the inner pill moves, so clicking a cover never loses the target. */
-.awardActions .winnerStats,.awardActions .winnerStats:active{padding:0;background:transparent;transform:none}
+.awardActions .winnerStats,.awardActions .winnerStats:is(:hover,:active){padding:0;background:transparent;transform:none}
 .winnerStats::after{content:"";position:absolute;inset:0}
 .winnerAction{
  position:relative;min-height:inherit;overflow:hidden;border-radius:inherit;
@@ -1293,8 +1293,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 }
 [data-theme=light] .winnerAction{background:linear-gradient(112deg,#ffe5a7,#edbb6a);box-shadow:inset 0 0 0 1px #88571536,0 4px 14px #7f550f14}
 .winnerAction i{width:3.5px;height:3.5px;background:currentColor;opacity:.6;border-radius:50%}
-.winnerAction svg{transition:transform .28s var(--pop-ease)}
-.winnerAction::after,.finalistStack .art:last-child::after{
+.finalistStack .art:last-child::after{
  content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 23%,#fff5 49%,#fff1 55%,transparent 71%);
  transform:translateX(-110%);pointer-events:none;box-shadow:none
 }
@@ -1311,8 +1310,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .awardScene::before,.awardScene::after{content:"";position:absolute;inset:-25% -22%;z-index:-1}
 .awardScene::before{
  background:radial-gradient(ellipse at 50% 80%,var(--halo),transparent 47%),
- radial-gradient(ellipse at 52% 43%,var(--halo),transparent 63%);
- transition:transform .68s var(--pop-ease)
+ radial-gradient(ellipse at 52% 43%,var(--halo),transparent 63%)
 }
 .awardScene::after{
  inset:0 -7% 0 -47%;
@@ -1347,28 +1345,19 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .winnerStats:focus-visible .winnerAction{box-shadow:0 0 26px #ffc55b45}
 .winnerStats:active .winnerAction{transform:scale(.97)}
 @media(hover:hover) and (pointer:fine){
- .winnerStats:hover .winnerAction{box-shadow:inset 0 1px #fffd,0 5px 26px #ffc55b42}
  .finalists:hover{border-color:var(--stroke);color:var(--gold)}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- .awardFeature:hover .awardRibbons{
-  transform:translateY(calc(-3% - var(--aim-y,0)*12%)) rotate(calc(-3deg + var(--aim-x,0)*9deg)) scaleY(1.16);
-  opacity:1
- }
  .finalistStack{transition:transform .38s var(--pop-ease)}
  .awardFeature:hover .finalistStack{
   transform:perspective(950px) rotateY(calc(var(--aim-x,0)*14deg)) rotateX(calc(var(--aim-y,0)*-10deg))
  }
- .awardFeature:hover .awardScene::before{transform:scale(1.18)}
  .awardFeature:hover .finalistStack .art:not(:last-child){
   transform:translate(calc(var(--side)*89%),4%) rotate(calc(var(--side)*16deg)) scale(.87)
  }
  .awardFeature:hover .finalistStack .art:not(:last-child)::after{background:#10090010}
  .awardFeature:hover .finalistStack .art:last-child{transform:translateY(-4%) scale(1.045)}
  .awardFeature:hover .finalistStack .art:last-child::after{animation:foilSweep .81s ease-out .07s}
- .winnerStats:hover:not(:active) .winnerAction{transform:translateY(-2px)}
- .winnerStats:hover .winnerAction::after{animation:foilSweep .65s ease-out}
- .winnerStats:hover .winnerAction svg{transform:translateX(3px)}
 }
 @media(max-width:980px){
  .awardRibbons{mask-image:linear-gradient(90deg,transparent 43%,#000 64%)}
@@ -1460,28 +1449,121 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .awardFoot{margin:25px auto;text-align:center;border-top:1px solid var(--line);padding-top:10px}
 .awardFoot a{display:inline-flex;align-items:center;font-size:.84rem;min-height:44px;gap:5px;color:var(--muted)}
 .awardFoot a:hover{color:var(--fg)}
-.awardDialog{width:min(528px,calc(100% - 24px))}
-.awardDialog .dialogBody{padding:26px}
-.awardDialog #modalTitle{font-size:1.53rem;line-height:1.2;text-wrap:pretty}
-.awardEdition{font-size:.8rem;color:var(--gold);font-weight:560;margin:0 45px 6px 0}
-.awardIdentity{gap:16px}
-.awardIdentity>.art{width:64px;flex:none}
-.awardHonors,.awardDialog .dialogBody>.awardPeople{margin-top:20px}
-.awardHonors details,.awardPeople li{border-top:1px solid var(--line)}
-.awardHonors summary{font-size:.94rem;line-height:1.36;min-height:52px;font-weight:490}
-.awardHonors summary>span{margin-right:auto}
-.awardDialog small{display:block;font-size:.81rem;color:var(--muted);font-weight:430}
-.awardDialog b{display:inline-flex;flex:none;align-items:center;gap:5px;font-weight:550;color:var(--gold);font-size:.79rem}
-.awardPeople{list-style:none;padding:0;margin:0}
-.awardPeople li{gap:13px;padding:9px 0;line-height:1.3;font-size:.97rem;font-weight:490}
-.awardPeople li:first-child{padding-block:14px;font-weight:590}
-.awardPeople b{margin-left:auto}
-.awardPeople .art{width:36px;border-radius:6px;flex:none}
-.awardPeople .matched{color:var(--gold)}
-.awardHonors .awardPeople{background:var(--soft);border-radius:15px;margin-bottom:12px;padding:0 13px;animation:showGames .23s var(--ease)}
-.awardHonors .awardPeople li{font-size:.86rem}
-.awardHonors .awardPeople li:first-child{border-top:0}
-.awardHonors .art{width:29px}
+/* Archive dialogs share a fixed shell and one scroll area. */
+.awardDialog{
+ --edge:28px;width:min(640px,calc(100% - 24px));height:min(664px,100svh - 48px);
+ max-height:none;overflow:hidden;background:var(--surface)
+}
+.awardDialog .dialogBody{padding:0;display:flex;flex-direction:column;height:100%}
+.awardDialog #dismiss{z-index:1;right:20px;top:20px}
+.awardIdentity{
+ flex:none;gap:21px;padding:24px var(--edge);
+ background:radial-gradient(ellipse at 2% -25%,var(--tint),transparent 80%),linear-gradient(115deg,var(--soft),transparent);
+ border-bottom:1px solid var(--line)
+}
+.awardIdentity>.art{width:80px;flex:none;border-radius:12px;box-shadow:0 6px 15px var(--shade)}
+.awardIdentity>div{flex:1;min-width:0}
+.awardEdition{font-size:.84rem;color:var(--gold);font-weight:550;margin:0 46px 5px 0}
+.awardDialog #modalTitle{font-size:1.75rem;line-height:1.14;text-wrap:pretty;padding-right:44px}
+.awardTally,.awardTally span,.honorLabel,.winningEntry b{display:flex;align-items:center}
+.awardTally{gap:12px;flex-wrap:wrap;margin-top:12px;font-size:.88rem;color:var(--grey);font-weight:490;line-height:1.2}
+.awardTally span{gap:6px}
+.awardTally span:not(:only-child):first-child{color:var(--gold);padding-right:12px;border-right:1px solid var(--rim)}
+.awardScroll{
+ min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+ padding:22px calc(var(--edge) - 6px) var(--edge) var(--edge);scroll-padding:8px;
+ touch-action:pan-y pinch-zoom;outline-offset:-4px
+}
+.awardScroll::-webkit-scrollbar-track:vertical{margin-block:8px 20px}
+.honorLabel,.awardPeople :is(h3,h4){
+ font-size:.78rem;line-height:1.3;letter-spacing:.085em;text-transform:uppercase;
+ color:var(--muted);font-weight:640;margin:0 0 11px
+}
+.honorLabel{gap:8px}
+.honorLabel.victories{color:var(--gold)}
+.honorLabel:not(:first-child){margin-top:24px}
+.awardHonors details{
+ border:1px solid var(--line);border-radius:16px;background:var(--soft);
+ transition:border-color .18s,background-color .18s
+}
+.awardHonors details+details{margin-top:7px}
+.awardHonors details[open]{border-color:var(--stroke)}
+.awardHonors summary{
+ padding:12px 16px;gap:14px;min-height:53px;line-height:1.32;
+ font-size:1rem;font-weight:510;border-radius:15px;outline-offset:-2px
+}
+.awardHonors summary:hover{opacity:1}
+.awardHonors summary>svg{color:var(--muted);transition:transform .22s var(--pop-ease),color .2s}
+.awardHonors details[open] summary>svg{color:var(--gold)}
+@media(hover:hover) and (pointer:fine){
+ .awardHonors details:not([open]):hover{background-color:var(--active);border-color:var(--rim)}
+}
+.awardDialog small{display:block;color:var(--grey);font-weight:425;font-size:.84rem;line-height:1.3;margin-top:3px}
+.awardPeople ul{list-style:none;padding:0;margin:0}
+.awardPeople li{gap:15px;line-height:1.26;font-weight:520;min-width:0}
+.awardPeople li>div{min-width:0}
+.awardPeople .art{width:40px;border-radius:7px;flex:none}
+.awardPeople .winningEntry{
+ padding:14px 16px;background:linear-gradient(110deg,var(--tint),transparent);
+ border:1px solid var(--stroke);border-radius:16px
+}
+.winningEntry .art{width:54px;border-radius:9px}
+.winningEntry li{font-size:1.16rem;font-weight:610;letter-spacing:-.02em}
+.winningEntry b{gap:6px;color:var(--gold);font-size:.82rem;font-weight:580;letter-spacing:0;margin-bottom:5px}
+.awardPeople h3{margin:18px 0 4px}
+.otherEntries li{padding-block:6px;font-size:.98rem}
+.otherEntries .art{width:37px}
+.otherEntries li+li{border-top:1px solid var(--line)}
+.awardPeople .matched>div>span{color:var(--gold)}
+.awardPeople .matched .art{outline:1px solid var(--gold);outline-offset:2px}
+.awardHonors .awardPeople{padding:0 16px 14px;animation:awardRise .22s var(--pop-ease)}
+.awardHonors .winningEntry{border-radius:12px;padding:10px 12px}
+.awardHonors .winningEntry li{font-size:1rem;gap:12px}
+.awardHonors .winningEntry .art{width:38px;border-radius:6px}
+.awardHonors .winningEntry b{font-size:.77rem;margin-bottom:3px}
+.awardHonors h4{margin:17px 0 6px;font-size:.7rem}
+.awardHonors .otherEntries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.awardHonors .otherEntries li{padding-block:7px;gap:10px;border:none;font-size:.9rem}
+.awardHonors .otherEntries .art{width:32px;border-radius:6px}
+@media(max-width:620px){
+ .awardDialog{--edge:17px;border-radius:23px;height:min(690px,100svh - 28px)}
+ .awardDialog #dismiss{top:12px;right:12px}
+ .awardIdentity{gap:14px;padding-block:20px}
+ .awardIdentity>.art{width:60px;border-radius:9px}
+ .awardIdentity>.winnerCup{width:36px;height:36px}
+ .awardEdition{font-size:.77rem;margin-right:38px}
+ .awardDialog #modalTitle{font-size:1.32rem;padding-right:34px}
+ .awardTally{gap:6px 8px;font-size:.78rem;margin-top:10px}
+ .awardTally span:not(:only-child):first-child{padding-right:8px}
+ .awardScroll{padding-top:17px}
+ .awardHonors summary{font-size:.93rem;gap:9px;min-height:51px;padding:12px}
+ .awardHonors .awardPeople{padding:0 10px 10px}
+ .awardHonors .otherEntries{grid-template-columns:minmax(0,1fr);padding-inline:3px}
+ .awardHonors .otherEntries li+li{border-top:1px solid var(--line)}
+ .awardDialog small{font-size:.79rem}
+ .awardPeople li{gap:11px}
+ .winningEntry li{font-size:1.05rem}
+ .awardPeople .winningEntry{padding:11px}
+ .winningEntry .art{width:44px}
+ .otherEntries li{font-size:.93rem}
+}
+@media(max-width:375px){
+ .awardDialog{--edge:13px}
+ .awardIdentity{gap:10px}
+ .awardIdentity>.art{width:48px}
+ .awardTally svg{display:none}
+ .awardDialog #modalTitle{font-size:1.17rem}
+}
+@media(max-height:500px){
+ .awardDialog{height:calc(100svh - 16px);border-radius:20px}
+ .awardDialog .dialogBody{display:block;overflow:auto;overscroll-behavior:contain}
+ .awardIdentity{padding-block:12px}
+ .awardIdentity>.art{width:48px}
+ .awardDialog #modalTitle{font-size:1.22rem}
+ .awardDialog #dismiss{right:13px;top:12px}
+ .awardTally{margin-top:6px}
+ .awardScroll{overflow:visible;padding-top:14px}
+}
 @media(max-width:1020px){
  #awardGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
  #awardGrid.categories{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1506,22 +1588,10 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  #awardGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  #awardGrid.categories{grid-template-columns:minmax(0,1fr)}
  .awardCard{grid-template-columns:58px 1fr 18px}
- .awardDialog{border-radius:23px}
- .awardDialog .dialogBody{padding:21px 16px}
- .awardDialog #dismiss{top:12px;right:12px}
- .awardDialog #modalTitle{font-size:1.27rem;padding-right:32px}
- .awardIdentity{gap:12px}
- .awardIdentity>.art{width:44px}
- .awardEdition{font-size:.75rem}
- .awardHonors summary{font-size:.87rem;gap:6px}
- .awardDialog small,.awardDialog b{font-size:.76rem}
- .awardPeople li{font-size:.9rem;gap:10px}
 }
 @media(max-width:410px){
  .archiveHead{gap:6px}
  #awardYear{padding-inline:10px;font-size:.94rem;gap:5px}
- .awardHonors .awardPeople{padding:0 8px}
- .awardHonors .awardPeople li{gap:7px}
 }
 @media(max-width:359px){
  .archiveHead h1{font-size:1rem}
