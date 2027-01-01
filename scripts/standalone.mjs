@@ -20,6 +20,7 @@ const copy=page.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'
  .replace(/<script src="([^"]+)" defer><\/script>/g,(_,name)=>{
    if(name==='catalog.js')return inline('const catalog='+JSON.stringify(games))
    let s=read(name)
+   if(name==='archive.js')s=s.replace(/posters\/[a-z-]+\.svg/g,path=>embed(path,'image/svg+xml'))
    if(name==='app.js')s=s.replace("const offlineFile=location.protocol==='file:'","const offlineFile=true")
    if(name==='api.js')s=s.replace(/const coverURL=.+/,'const coverURL=g=>g.local?g.art:byId.get(g.coverId||g.id)?.art||directCover(g)')
    return inline(s)

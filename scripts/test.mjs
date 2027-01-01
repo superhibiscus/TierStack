@@ -867,11 +867,9 @@ test('Обложки архива загружаются по мере прос�
  for(const [name,,id] of awardRecords){
    const poster=awardPoster({name,id})
    assert.match(poster,/aria-hidden="true"/)
-   if(poster.includes('<img')){
-     assert.ok(poster.includes('loading="lazy"'))
-     const src=poster.match(/src="([^"]+)"/)[1]
-     assert.ok(src.startsWith('covers/')||['https://shared.akamai.steamstatic.com/','https://upload.wikimedia.org/','https://thumb.wikimedia.org/'].some(origin=>src.startsWith(origin)),src)
-   }
+   assert.ok(poster.includes('<img')&&poster.includes('loading="lazy"'),name)
+   const src=poster.match(/src="([^"]+)"/)[1]
+   assert.ok(src.startsWith('covers/')||src.startsWith('posters/')||['https://shared.akamai.steamstatic.com/','https://upload.wikimedia.org/','https://thumb.wikimedia.org/','https://images.igdb.com/','https://img.itch.zone/','https://assets.thegameawards.com/'].some(origin=>src.startsWith(origin)),src)
  }
  assert.ok(!archiveCard({id:'',name:'<img onerror=x>',wins:1},false,0,'').includes('<img onerror'))
  `)

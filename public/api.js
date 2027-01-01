@@ -58,7 +58,7 @@ function toggleShelf(b,id,enabled){
 const emptyBoard=mode=>({id:rand(10),mode,title:'Мой тир-лист',items:[],modified:Date.now()})
 const msImage=url=>typeof url==='string'&&/^https:\/\/store-images\.s-microsoft\.com\/image\/apps\.[\w.-]{8,500}$/.test(url)
 const steamArt=(id,path)=>'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'+id+'/'+path
-const assetPath=path=>typeof path==='string'&&/^(?:[\da-f]{40}\/)?library_(?:capsule|600x900|hero)(?:_2x)?(?:_russian)?\.(?:jpg|png|webp)$/.test(path)
+const assetPath=path=>typeof path==='string'&&/^(?:[\da-f]{40}\/)?(?:portrait\.png|header\.jpg|library_(?:capsule|600x900|hero)(?:_2x)?(?:_russian)?\.(?:jpg|png|webp))$/.test(path)
 const psStore='https://store.playstation.com/store/api/chihiro/00_09_000/'
 const psId=id=>typeof id==='string'&&/^p[A-Z]{2}\d{4}-[A-Z0-9]{9}_\d{2}-[A-Z0-9_]{16}$/.test(id)
 const psContainer=id=>psStore+'container/'+(id[1]==='E'?'UA/ru':'US/en')+'/999/'+id.slice(1)
@@ -68,6 +68,30 @@ function directCover(g){
   return msImage(g.art)?g.art+'?w=400&h=600':''
 }
 const coverURL=g=>g.local?'covers/'+(g.coverId||g.id)+'.webp':byId.get(g.coverId||g.id)?.art||directCover(g)
+// Only verified catalog entries supply portrait codes. Imports cannot specify image hosts.
+const steamPortraits={
+ 40800:'co276m',405640:'co2hqv',1807460:'co5d8p',1262540:'co20a2',
+ 1962663:'co20o8',3606480:'co9xwv'
+}
+function coverSources(g,source=coverURL(g),portrait=g.portrait){
+ const urls=new Set()
+ const id=g.coverId||g.id
+ portrait??=steamPortraits[id]
+ if(portrait&&/^co[a-z0-9]+$/.test(portrait))urls.add('https://images.igdb.com/igdb/image/upload/t_cover_big/'+portrait+'.jpg')
+ const steam=/^\d{1,10}$/.test(id)
+ if(source&&(!steam||!source.endsWith('/header.jpg')))urls.add(source)
+ if(steam){
+   urls.add(steamArt(id,'library_600x900.jpg'))
+   urls.add(steamArt(id,'portrait.png'))
+   if(source)urls.add(source)
+   urls.add(steamArt(id,'header.jpg'))
+ }
+ if(g.coverId&&g.coverId!==g.id){
+   const original=directCover(g)
+   if(original)urls.add(original)
+ }
+ return [...urls]
+}
 function bannerURL(g){
   const id=g.coverId||g.id
   if(!/^\d+$/.test(id)&&!byId.get(id)?.hasBanner)return ''
@@ -155,6 +179,61 @@ function mergeStoreResults(local,found,upgrade){
   }
   return extras
 }
+// Monthly snapshots stay out of the initial page and editor downloads.
+// Fetch one bucket per title prefix, including for names like "The Witcher".
+function indexKey(text){
+ const prefix=Array.from(norm(text.replace(/^the\s+/i,''))).slice(0,3)
+ let part=0
+ for(const c of prefix)part=(31*part+c.codePointAt(0))%128
+ return part.toString(16).padStart(2,'0')
+}
+function indexGame(row){
+ if(!Array.isArray(row))return
+ const [id,name,date,genre,poster]=row
+ if(typeof id!=='string'||typeof name!=='string'||!name.trim()||name.length>180||storeExtras.has(id))return
+ const game={id,name,year:''}
+ if(typeof date==='string'&&/^(?:\d{2}\.\d{2}\.)?(?:19|20)\d{2}$/.test(date)){
+   game.year=date.slice(-4)
+   if(date.length===10)game.date=date
+ }
+ if(genres.includes(genre))game.genre=genre
+ if(/^\d{1,10}$/.test(id)){
+   game.platforms='s'
+   if(assetPath(poster))game.capsule=poster
+ }else if(psId(id))game.platforms='p'
+ else if(/^x[A-Z0-9]{12}$/.test(id)){
+   game.platforms='x'
+   if(msImage(poster))game.art=poster
+ }else return
+ return game
+}
+let cachedIndex
+async function searchIndex(q,signal){
+ const query=norm(q)
+ if(query.length<2)return []
+ const key=indexKey(q)
+ if(cachedIndex?.key!==key){
+   const response=await fetch('games/'+key+'.json',requestOptions(signal))
+   if(!response.ok)throw Error('Catalog')
+   const rows=await response.json()
+   if(!Array.isArray(rows)||signal.aborted)return []
+   cachedIndex={key,rows}
+ }
+ const hits=[]
+ for(const row of cachedIndex.rows){
+   const title=row?.[1]
+   if(typeof title!=='string')continue
+   const n=norm(title),digits=norm(decimalTitle(title))
+   const match=[n,digits].some(t=>t.startsWith(query)||t.replace(/^the/,'').startsWith(query)||t+String(row[2]).slice(-4)===query)
+   if(!match)continue
+   const game=indexGame(row)
+   if(!game||byId.has(game.id))continue
+   const exact=[n,digits].some(t=>t===query||t+game.year===query)
+   hits.push({game,priority:(exact?0:4)+'spx'.indexOf(game.platforms)})
+ }
+ return hits.sort((a,b)=>a.priority-b.priority||a.game.name.length-b.game.name.length).slice(0,24).map(h=>h.game)
+}
+
 function localSearch(q){
   const year=q.match(/\b(?:19|20)\d{2}\b/)?.[0]
   const n=norm(q)
@@ -358,7 +437,10 @@ async function msData(query,signal){
 const productIDs=items=>items.flatMap(s=>s?.Products||[]).filter(p=>p?.Type==='Game'&&typeof p.ProductId==='string'&&/^[A-Z0-9]{12}$/.test(p.ProductId))
 function microsoftImages(p){
  if(!Array.isArray(p?.Images))return
- return p.Images.find(i=>i?.ImagePurpose==='Poster')||p.Images.find(i=>i?.ImagePurpose==='BoxArt')
+ for(const kind of ['Poster','BoxArt','BrandedKeyArt','Tile','Logo','Screenshot']){
+   const image=p.Images.find(i=>i?.ImagePurpose===kind&&typeof i.Uri==='string'&&msImage(i.Uri.replace(/^\/\//,'https://').split('?')[0]))
+   if(image)return image
+ }
 }
 function msGame(d){
  const locales=d.LocalizedProperties.filter(i=>typeof i?.ProductTitle==='string'&&i.ProductTitle.trim())
@@ -401,6 +483,7 @@ async function steamItems(path,params,signal){
   const {response}=await res.json()
   return (response.store_items||[]).slice(0,params.max_results||params.ids.length).map(steamGame).filter(Boolean)
 }
+const steamDate=new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC'})
 function steamGame(item){
   if(item?.item_type!==0||item.type!==0||item.success!==1||!item.visible||
      typeof item.name!=='string'||!item.name.trim()||!Number.isSafeInteger(item.id)||item.id<=0||item.id>9999999999)return
@@ -408,12 +491,13 @@ function steamGame(item){
   if(byId.has(id))return byId.get(id)
   const stamp=item.release?.original_release_date||item.release?.steam_release_date
   const style=typeof item.release?.coming_soon_display==='string'?item.release.coming_soon_display:'date_full'
-  const full=Number.isSafeInteger(stamp)&&stamp>0&&stamp<253402300800?new Date(stamp*1000).toLocaleDateString('ru-RU',{timeZone:'UTC'}):''
+  const full=Number.isSafeInteger(stamp)&&stamp>0&&stamp<253402300800?steamDate.format(stamp*1000):''
   const date=style==='date_full'?full:'',year=style.startsWith('date_')?full.slice(-4):''
   const desc=item.basic_info?.short_description
   const g={id,name:item.name.trim().slice(0,180),platforms:'s',date,year,
     genre:steamGenre(item.tagids),description:typeof desc==='string'?desc.trim().slice(0,500):''}
   if(assetPath(item.assets?.library_capsule))g.capsule=item.assets.library_capsule
+  else if(assetPath(item.assets?.header))g.capsule=item.assets.header
   if(assetPath(item.assets?.library_hero))g.hero=item.assets.library_hero
   return g
 }
@@ -435,7 +519,7 @@ const psGenres={
 function playStationGame(row){
   const id='p'+row?.id
   if(!psId(id)||row.bucket!=='games'||typeof row.name!=='string'||!Array.isArray(row.gameContentTypesList)||
-    !row.gameContentTypesList.some(c=>['FULL_GAME','GAME','PSN_GAME','DISC ONLY'].includes(c?.key)))return
+    !row.gameContentTypesList.some(c=>['FULL_GAME','GAME','PSN_GAME','DISC ONLY','VR_GAME','PSONE_CLASSIC','MINI'].includes(c?.key)))return
   const name=row.name.replace(/[™®]/g,'').replace(/\s+(?:(?:for|для) )?PS[45](?:\s*(?:&|and|и|\/)\s*PS[45])?$/i,'').trim().slice(0,180)
   if(!name||/\b(demo|upgrade|soundtrack|beta|trial|digital comic book|digital artbook)\b|демоверсия|саундтрек|улучшение издания|пробная версия/i.test(name))return
   const iso=String(row.release_date).match(/^(?:19|20)\d{2}-\d{2}-\d{2}/)?.[0]
@@ -487,7 +571,7 @@ async function discover(q,signal,steamEnabled,onResults){
 // Only unknown store IDs need a lookup on older saves and public links.
 // No ranks, local titles, board identifiers or manual cards go to the stores.
 async function restoreMetadata(items,signal,update){
-  const missing=items.filter(i=>!byId.has(catalogId(i))&&(!i.description||!i.genre))
+  const missing=items.filter(i=>!byId.has(catalogId(i))&&(!i.description||!i.genre||(i.id.startsWith('x')&&!i.art)))
   for(const ms of [false,true]){
     const pending=missing.filter(i=>ms?i.id.startsWith('x'):/^\d+$/.test(i.id))
     for(let n=0;n<pending.length&&!signal.aborted;n+=40){

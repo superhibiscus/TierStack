@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#f3e7d4"/>
+  <circle cx="124" cy="156" r="88" fill="#e37259"/>
+  <circle cx="176" cy="202" r="88" fill="#247a78"/>
+  <path d="M97 163a88 88 0 0 1 111-43 88 88 0 0 1-107 121 88 88 0 0 1-4-78" fill="#142f3e"/>
+  <path d="M150 40v257" stroke="#fff5da" stroke-width="2"/>
+  <circle cx="150" cy="180" r="14" fill="#fff5da"/>
+  <text x="150" y="364" font-size="44" fill="#142f3e" font-family="serif" font-style="italic" text-anchor="middle" letter-spacing="2">Meaning</text>
+</svg>

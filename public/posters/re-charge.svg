@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#14142a"/>
+  <g transform="skewX(-11)" stroke="#7373ff" stroke-width="6" fill="none">
+    <rect x="76" y="47" width="216" height="216" rx="51"/>
+    <rect x="94" y="65" width="180" height="180" rx="36"/>
+    <rect x="112" y="83" width="144" height="144" rx="21"/>
+  </g>
+  <path fill="#d4ff46" d="M197 27L85 173h60l-41 108 114-152h-61z"/>
+  <g fill="#f6f7ff" font-family="sans-serif" font-weight="900" font-style="italic" font-size="52">
+    <text x="29" y="333" fill="#d4ff46">RE:</text><text x="24" y="385">CHARGE</text>
+  </g>
+</svg>

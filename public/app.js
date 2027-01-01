@@ -3,7 +3,8 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const esc=escapeHTML,editor=$('#editor'),modal=$('#modal'),home=$('#home')
 let board,selected,deleteTarget,routeToken=0,searchToken=0,searchTimer,dialogGame,modalState=''
 let modalOpener,gameScrollObserver,queryRequest,metadataRequest,remainingResults=[],removedGame,rankChanged=false
-const phone=matchMedia('(max-width:760px)')
+// A phone still needs the bottom search sheet after rotating into landscape.
+const phone=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:980px) and (max-height:520px)')
 const offlineFile=location.protocol==='file:'
 const onlineStores=!offlineFile&&location.protocol==='https:'
 let steam,catalogReady
@@ -345,8 +346,8 @@ menuToggle.addEventListener('click',()=>toggleFlyout(menuToggle,siteNav))
 siteNav.addEventListener('click',event=>{
  if(event.target.closest('a,.my'))closeFlyout(true)
 })
-phone.addEventListener?.('change',()=>{
- if(!phone.matches){
+matchMedia('(max-width:760px)').addEventListener?.('change',({matches})=>{
+ if(!matches){
    closeFlyout()
    siteNav.inert=false
  }
@@ -478,29 +479,7 @@ function renderEditor(){
  metadataRequest?.abort()
  if(onlineStores){
    metadataRequest=new AbortController()
-   restoreMetadata(board.items,metadataRequest.signal,changed=>{
-     drawBoard()
-     const current=changed.find(i=>i.id===dialogGame?.id)
-     if(current&&modalState==='game'){
-       dialogGame=entry(current)
-       const header=$('.aboutGame')
-       const title=modalHeading(dialogGame.name)
-       $('.gameBar span').textContent=dialogGame.name
-       const focused=document.activeElement===header.querySelector('h2')
-       const awards=modal.querySelector('.gameAwards')
-       const awardFocus=awards?.contains(document.activeElement)
-       const selectedYear=awards?.querySelector('input:checked')
-       const yearFocused=selectedYear===document.activeElement
-       awards?.remove()
-       modal.querySelector('.desc')?.remove()
-       header.outerHTML=description(dialogGame,title,awards?.open,Number(selectedYear?.value))
-       if(awardFocus)modal.querySelector(yearFocused?'.gameAwards input:checked':'.gameAwards summary')?.focus({preventScroll:true})
-       if(focused)$('#modalTitle').focus({preventScroll:true})
-       if(!board.readonly)$('.related').innerHTML=relatedGroups(dialogGame)
-       refreshRelated()
-       fetchScore(dialogGame)
-     }
-   })
+   restoreMetadata(board.items,metadataRequest.signal,refreshMetadata)
  }
  if(!readOnly){
    const input=$('#gameSearch'),sheet=$('#searchSheet')
@@ -540,6 +519,28 @@ function arrangeEditor(){
  scheduleChart()
 }
 phone.addEventListener?.('change',arrangeEditor)
+function refreshMetadata(changed){
+ drawBoard()
+ const current=changed.find(i=>i.id===dialogGame?.id)
+ if(!current||modalState!=='game')return
+ dialogGame=entry(current)
+ const header=$('.aboutGame')
+ const title=modalHeading(dialogGame.name)
+ $('.gameBar span').textContent=dialogGame.name
+ const focused=document.activeElement===header.querySelector('h2')
+ const awards=modal.querySelector('.gameAwards')
+ const awardFocus=awards?.contains(document.activeElement)
+ const selectedYear=awards?.querySelector('input:checked')
+ const yearFocused=selectedYear===document.activeElement
+ awards?.remove()
+ modal.querySelector('.desc')?.remove()
+ header.outerHTML=description(dialogGame,title,awards?.open,Number(selectedYear?.value))
+ if(awardFocus)modal.querySelector(yearFocused?'.gameAwards input:checked':'.gameAwards summary')?.focus({preventScroll:true})
+ if(focused)$('#modalTitle').focus({preventScroll:true})
+ if(!board.readonly)$('.related').innerHTML=relatedGroups(dialogGame)
+ refreshRelated()
+ fetchScore(dialogGame)
+}
 // The keyboard may resize the page, shrink only the visible area, or overlay it.
 // Take the nearest edge so the same keyboard is never subtracted twice.
 function searchBounds(height,view,keyboard){
@@ -633,15 +634,21 @@ window.addEventListener('storage',event=>{
    $('.status').textContent='Список изменился в другой вкладке. Твои правки сохранятся отдельно.'
  }
 })
-function art(g,full=false){
- const url=coverURL(g),backup=g.local?'':directCover(g)
- return `<span class="art" aria-hidden="true"><span>${esc(g.name)}</span>${url?`<img draggable="false" alt="" ${!full?'loading="lazy"':''} src="${esc(url)}" ${backup&&backup!==url?`data-fallback="${esc(backup)}"`:''}>`:''}</span>`
+function posterMarkup(title,[url,...rest],eager){
+ const backup=rest.length?` data-fallback="${esc(rest.join(' '))}"`:''
+ const image=url?`<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(url)}"${backup}>`:''
+ return `<span class="art" aria-hidden="true"><span>${esc(title)}</span>${image}</span>`
 }
-// Sony often supplies square art. Keep the whole cover inside a portrait card.
-const wideCover=img=>img.naturalWidth>=img.naturalHeight*.96
+function art(g,full=false){
+ return posterMarkup(g.name,offlineFile&&g.local?[coverURL(g)]:coverSources(g),full)
+}
+// Preserve the full illustration if it is too wide to crop as a portrait.
+const wideCover=img=>img.naturalWidth>img.naturalHeight*.74
 document.addEventListener('load',e=>{
  const img=e.target
- if(img.tagName!=='IMG'||!img.matches('.art > img')||!wideCover(img))return
+ if(img.tagName!=='IMG'||!img.matches('.art > img'))return
+ img.classList.add('loaded')
+ if(!wideCover(img))return
  const layer=img.previousElementSibling
  layer.style.backgroundImage='url("'+img.currentSrc+'")'
  layer.classList.add('artBackdrop')
@@ -654,8 +661,10 @@ document.addEventListener('error',e=>{
    return
  }
  if(!img.closest('.art'))return
- if(img.dataset.fallback){img.src=img.dataset.fallback;delete img.dataset.fallback}
- else img.remove()
+ if(!img.dataset.fallback)return img.remove()
+ const [next,...rest]=img.dataset.fallback.split(' ')
+ img.dataset.fallback=rest.join(' ')
+ img.src=next
 },true)
 function card(item){
  const g=entry(item)
@@ -889,7 +898,11 @@ function search(){
      if(presented.length)status.textContent=hint+' · '+count(presented.length)
    }
    try{
-     await discover(q,controller.signal,onlineStores,append)
+     const [stores]=await Promise.allSettled([
+       discover(q,controller.signal,onlineStores,append),
+       searchIndex(q,controller.signal).then(games=>{if(games.length)append(games)})
+     ])
+     if(stores.status==='rejected'&&!presented.length)throw stores.reason
      if(token!==searchToken)return
      $('.remoteState').textContent=presented.length?'':nothing
      if(!presented.length)status.textContent=nothing
@@ -940,8 +953,10 @@ function add(ids,source){
    removedGame=null
    hideToast()
  }
- board.items.unshift(...fresh.map(game=>savedItem(game)))
+ const added=fresh.map(game=>savedItem(game))
+ board.items.unshift(...added)
  persist(board);drawBoard()
+ if(onlineStores&&metadataRequest)restoreMetadata(added,metadataRequest.signal,refreshMetadata)
  if(inSearch){
    $('.tray').scrollTop=0
    updateSearchTray()

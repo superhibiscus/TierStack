@@ -15,7 +15,7 @@
 ## Возможности
 
 - **Своя шкала.** Выбери ранги от S до F или оценки от 1 до 10. Каждой полке можно дать подпись, например «Шедевр» для десятки.
-- **Поиск на русском и английском.** Ищи игры в каталоге TierStack, Steam, PlayStation Store и Microsoft Store. Обложки загрузятся автоматически. Если игры нет в поиске, добавь её вручную.
+- **Поиск на русском и английском.** Раз в месяц TierStack сверяет каталог со Steam, PlayStation Store и Microsoft Store. При поиске сайт дополнительно запрашивает свежие данные у магазинов. Если игры нет в выдаче, добавь её вручную.
 - **Удобная сортировка.** Перетаскивай обложки между полками и меняй порядок игр внутри ряда. На телефоне удерживай обложку для переноса или выбери оценку прямо в карточке.
 - **Полки «Прохожу» и «Дропнул».** Отмечай игры, которые сейчас проходишь или решил бросить. Обе полки можно включать по отдельности. Оценка для них не нужна.
 - **Карточки игр.** Листай игры одной полки стрелками или свайпом. В карточке можно прочитать описание, посмотреть жанр, платформы и доступные оценки Metacritic. Там же найдёшь похожие игры и другие части серии.
@@ -43,6 +43,8 @@
 
 <details>
 <summary>Источники и лицензии</summary>
+
+Дополнительные обложки взяты из [IGDB](https://www.igdb.com/), архива [The Game Awards](https://thegameawards.com/) и со страниц разработчиков на [itch.io](https://itch.io/).
 
 Источники данных и изображений — Steam Store, SteamSpy, PlayStation Store, Microsoft Store, [Metacritic](https://www.metacritic.com/) и Wikipedia. Дополнительные источники оценок — [Steam Games Dataset](https://huggingface.co/datasets/FronkonGames/steam-games-dataset), [Top Video Games 1995–2021](https://www.kaggle.com/datasets/deepcontractor/top-video-games-19952021-metacritic) и [Top PC Games](https://www.kaggle.com/datasets/alyahmedts13/top-pc-games-metacritic-vs-steam-popularity).
 

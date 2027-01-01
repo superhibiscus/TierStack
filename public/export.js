@@ -9,7 +9,7 @@ function captionLines(ctx,label){
  return [chars.slice(0,split).join(''),chars.slice(split).join('').trim()]
 }
 async function artwork(g){
- for(const url of [...new Set([coverURL(g),...(!offlineFile&&!g.local?[directCover(g)]:[])])]){
+ for(const url of offlineFile&&g.local?[coverURL(g)]:coverSources(g)){
   if(!url)continue
   let timeout
   try{

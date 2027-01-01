@@ -341,6 +341,7 @@ const catalog = [
  },
  {
   "id": "21690",
+  "portrait": "cobtgs",
   "bannerFocus": 49,
   "name": "Resident Evil 5",
   "year": "2009",
@@ -939,6 +940,7 @@ const catalog = [
  },
  {
   "id": "214490",
+  "portrait": "co1vzu",
   "bannerFocus": 83,
   "name": "Alien: Isolation",
   "year": "2014",
@@ -1106,6 +1108,7 @@ const catalog = [
  },
  {
   "id": "12210",
+  "portrait": "co2lbv",
   "bannerFocus": 65,
   "name": "Grand Theft Auto IV",
   "year": "2008",
@@ -1435,6 +1438,7 @@ const catalog = [
  },
  {
   "id": "391540",
+  "portrait": "cob1t2",
   "name": "Undertale",
   "year": "2015",
   "platforms": "spxn",
@@ -1474,6 +1478,7 @@ const catalog = [
  },
  {
   "id": "268910",
+  "portrait": "co62ao",
   "name": "Cuphead",
   "year": "2017",
   "platforms": "spxn",
@@ -1537,6 +1542,7 @@ const catalog = [
  },
  {
   "id": "1332010",
+  "portrait": "co4tt2",
   "bannerFocus": 77,
   "name": "Stray",
   "year": "2022",
@@ -1749,6 +1755,7 @@ const catalog = [
  },
  {
   "id": "870780",
+  "portrait": "co2evj",
   "bannerFocus": 67,
   "name": "Control",
   "year": "2019",
@@ -1762,6 +1769,7 @@ const catalog = [
  },
  {
   "id": "108710",
+  "portrait": "co2dft",
   "bannerFocus": 49,
   "name": "Alan Wake",
   "year": "2010",
@@ -1831,6 +1839,7 @@ const catalog = [
  },
  {
   "id": "wsupermarioodyssey",
+  "portrait": "co1mxf",
   "name": "Super Mario Odyssey",
   "year": "2017",
   "platforms": "n",
@@ -1847,6 +1856,7 @@ const catalog = [
  },
  {
   "id": "wsupermariobroswonder",
+  "portrait": "co6nnl",
   "name": "Super Mario Bros. Wonder",
   "year": "2023",
   "platforms": "n",
@@ -1911,6 +1921,7 @@ const catalog = [
  },
  {
   "id": "wanimalcrossingnewhorizons",
+  "portrait": "co3wls",
   "name": "Animal Crossing: New Horizons",
   "year": "2020",
   "platforms": "n",
@@ -1941,6 +1952,7 @@ const catalog = [
  },
  {
   "id": "whalo5guardians",
+  "portrait": "co1xhg",
   "name": "Halo 5: Guardians",
   "year": "2015",
   "platforms": "x",
@@ -1957,6 +1969,7 @@ const catalog = [
  },
  {
   "id": "whalo3",
+  "portrait": "co1xhc",
   "name": "Halo 3",
   "year": "2007",
   "platforms": "x",
@@ -1989,6 +2002,7 @@ const catalog = [
  },
  {
   "id": "wbloodborne",
+  "portrait": "cob99l",
   "name": "Bloodborne",
   "year": "2015",
   "platforms": "p",
@@ -2079,6 +2093,7 @@ const catalog = [
  },
  {
   "id": "wleagueoflegends",
+  "portrait": "coc99o",
   "name": "League of Legends",
   "year": "2009",
   "platforms": "c",
@@ -2093,6 +2108,7 @@ const catalog = [
  },
  {
   "id": "wvalorant",
+  "portrait": "cod8u8",
   "name": "Valorant",
   "year": "2020",
   "platforms": "cpx",
@@ -2333,6 +2349,7 @@ const catalog = [
  },
  {
   "id": "541570",
+  "portrait": "co3wku",
   "bannerFocus": 48,
   "name": "Sally Face",
   "date": "14.12.2016",
@@ -2368,6 +2385,7 @@ const catalog = [
  },
  {
   "id": "1971870",
+  "portrait": "co9b8g",
   "name": "Mortal Kombat 1",
   "date": "19.09.2023",
   "year": "2023",
@@ -2483,6 +2501,7 @@ const catalog = [
  },
  {
   "id": "wmarvelswolverine",
+  "portrait": "cob5mk",
   "bannerFocus": 62,
   "name": "Marvel’s Wolverine",
   "platforms": "p",
@@ -2662,6 +2681,7 @@ const catalog = [
  },
  {
   "id": "wthelastguardian",
+  "portrait": "co271e",
   "name": "The Last Guardian",
   "platforms": "p",
   "genre": "Приключения",
@@ -2676,6 +2696,7 @@ const catalog = [
  },
  {
   "id": "winfamoussecondson",
+  "portrait": "co1izy",
   "name": "inFamous: Second Son",
   "platforms": "p",
   "genre": "Экшен",
@@ -2691,6 +2712,7 @@ const catalog = [
  },
  {
   "id": "winfamousfirstlight",
+  "portrait": "co1ygu",
   "name": "inFamous: First Light",
   "platforms": "p",
   "genre": "Экшен",
@@ -2765,6 +2787,7 @@ const catalog = [
  },
  {
   "id": "wkillzoneshadowfall",
+  "portrait": "co1v40",
   "name": "Killzone: Shadow Fall",
   "platforms": "p",
   "genre": "Шутер",
@@ -2780,6 +2803,7 @@ const catalog = [
  },
  {
   "id": "wshadowofthecolossus",
+  "portrait": "cobmel",
   "name": "Shadow of the Colossus",
   "platforms": "p",
   "genre": "Приключения",
@@ -2794,6 +2818,7 @@ const catalog = [
  },
  {
   "id": "wgodofwariiiremastered",
+  "portrait": "co3koh",
   "name": "God of War III Remastered",
   "platforms": "p",
   "genre": "Экшен",
@@ -2809,6 +2834,7 @@ const catalog = [
  },
  {
   "id": "wgodofwarascension",
+  "portrait": "co3die",
   "name": "God of War: Ascension",
   "platforms": "p",
   "genre": "Экшен",
@@ -2824,6 +2850,7 @@ const catalog = [
  },
  {
   "id": "wdriveclub",
+  "portrait": "co2pzw",
   "name": "Driveclub",
   "platforms": "p",
   "genre": "Гонки",
@@ -2838,6 +2865,7 @@ const catalog = [
  },
  {
   "id": "wuntildawn2015",
+  "portrait": "co2s5q",
   "name": "Until Dawn (2015)",
   "platforms": "p",
   "genre": "Ужасы",
@@ -2853,6 +2881,7 @@ const catalog = [
  },
  {
   "id": "wthelastofusremastered",
+  "portrait": "co5zks",
   "name": "The Last of Us Remastered",
   "platforms": "p",
   "genre": "Приключения",
@@ -2868,6 +2897,7 @@ const catalog = [
  },
  {
   "id": "wdeadpool",
+  "portrait": "co4xsf",
   "name": "Deadpool",
   "platforms": "cpx",
   "genre": "Экшен",
@@ -2924,6 +2954,7 @@ const catalog = [
  },
  {
   "id": "wspidermanshattereddimensions",
+  "portrait": "co2xiv",
   "name": "Spider-Man: Shattered Dimensions",
   "platforms": "cpxn",
   "genre": "Экшен",
@@ -2967,6 +2998,7 @@ const catalog = [
  },
  {
   "id": "wxmenlegends",
+  "portrait": "co1pez",
   "name": "X-Men Legends",
   "platforms": "pxn",
   "genre": "RPG",
@@ -2982,6 +3014,7 @@ const catalog = [
  },
  {
   "id": "wxmenoriginswolverine",
+  "portrait": "co2426",
   "name": "X-Men Origins: Wolverine",
   "platforms": "cpxn",
   "genre": "Экшен",
@@ -3021,6 +3054,7 @@ const catalog = [
  },
  {
   "id": "wgodofwarlaufey",
+  "portrait": "coc5rc",
   "name": "God of War Laufey",
   "platforms": "p",
   "genre": "Экшен",
@@ -3034,6 +3068,7 @@ const catalog = [
  },
  {
   "id": "wtombraidercatalyst",
+  "portrait": "cob0g4",
   "name": "Tomb Raider: Catalyst",
   "platforms": "cpx",
   "genre": "Приключения",
@@ -3047,6 +3082,7 @@ const catalog = [
  },
  {
   "id": "wthewitcher4",
+  "portrait": "codwj0",
   "name": "The Witcher IV",
   "platforms": "cpx",
   "genre": "RPG",
@@ -3075,6 +3111,7 @@ const catalog = [
  },
  {
   "id": "wunchartedthelostlegacy",
+  "portrait": "co1tp9",
   "name": "Uncharted: The Lost Legacy",
   "platforms": "p",
   "genre": "Приключения",
@@ -3135,6 +3172,7 @@ const catalog = [
  },
  {
   "id": "wgodofwariii",
+  "portrait": "co3koi",
   "name": "God of War III",
   "platforms": "p",
   "genre": "Экшен",
@@ -3150,6 +3188,7 @@ const catalog = [
  },
  {
   "id": "winfamous",
+  "portrait": "co525t",
   "name": "inFamous",
   "platforms": "p",
   "genre": "Экшен",
@@ -3165,6 +3204,7 @@ const catalog = [
  },
  {
   "id": "winfamous2",
+  "portrait": "co525u",
   "name": "inFamous 2",
   "platforms": "p",
   "genre": "Экшен",
@@ -3180,6 +3220,7 @@ const catalog = [
  },
  {
   "id": "wknack",
+  "portrait": "co4lea",
   "name": "Knack",
   "platforms": "p",
   "genre": "Платформер",
@@ -3195,6 +3236,7 @@ const catalog = [
  },
  {
   "id": "wknack2",
+  "portrait": "co4le9",
   "name": "Knack 2",
   "platforms": "p",
   "genre": "Платформер",
@@ -3210,6 +3252,7 @@ const catalog = [
  },
  {
   "id": "wlittlebigplanet",
+  "portrait": "co4p0f",
   "name": "LittleBigPlanet",
   "platforms": "p",
   "genre": "Платформер",
@@ -3225,6 +3268,7 @@ const catalog = [
  },
  {
   "id": "wlittlebigplanet2",
+  "portrait": "co2ijw",
   "name": "LittleBigPlanet 2",
   "platforms": "p",
   "genre": "Платформер",
@@ -3240,6 +3284,7 @@ const catalog = [
  },
  {
   "id": "wlittlebigplanet3",
+  "portrait": "co3t1c",
   "name": "LittleBigPlanet 3",
   "platforms": "p",
   "genre": "Платформер",
@@ -3255,6 +3300,7 @@ const catalog = [
  },
  {
   "id": "wconcretegenie",
+  "portrait": "co3u25",
   "name": "Concrete Genie",
   "platforms": "p",
   "genre": "Приключения",
@@ -3284,6 +3330,7 @@ const catalog = [
  },
  {
   "id": "wmarvelsspiderman",
+  "portrait": "co1r77",
   "name": "Marvel's Spider-Man",
   "platforms": "p",
   "genre": "Экшен",
@@ -3299,6 +3346,7 @@ const catalog = [
  },
  {
   "id": "wastrosplayroom",
+  "portrait": "co9hb4",
   "name": "Astro's Playroom",
   "platforms": "p",
   "genre": "Платформер",
@@ -3314,6 +3362,7 @@ const catalog = [
  },
  {
   "id": "wkillzone2",
+  "portrait": "co3j9z",
   "name": "Killzone 2",
   "platforms": "p",
   "genre": "Шутер",
@@ -3329,6 +3378,7 @@ const catalog = [
  },
  {
   "id": "wkillzone3",
+  "portrait": "co2mer",
   "name": "Killzone 3",
   "platforms": "p",
   "genre": "Шутер",

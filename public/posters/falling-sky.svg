@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#08172f"/><stop offset=".54" stop-color="#415783"/><stop offset=".82" stop-color="#ffac84"/></linearGradient>
+    <linearGradient id="trail" x2="0" y2="1"><stop stop-color="#ffe2c8" stop-opacity="0"/><stop offset="1" stop-color="#ffe2c8"/></linearGradient>
+  </defs>
+  <rect width="300" height="450" fill="url(#sky)"/>
+  <g transform="rotate(32 150 220)" fill="url(#trail)"><path d="M149-48h2l4 345h-9zM76 84l4 151h-6zM205-70l4 210h-6z"/></g>
+  <circle cx="109" cy="285" r="6" fill="#fff5c8"/>
+  <path fill="#343045" d="M0 326l45-35 42 39 48 10 64-38 15 9 86-46v185H0z"/>
+  <path fill="#111729" d="M0 301l96 53 24-6 44 14 136-46v134H0z"/>
+  <g font-family="sans-serif" fill="#fff" text-anchor="middle" font-weight="700">
+    <text x="150" y="106" font-size="44" letter-spacing="3">FALLING</text>
+    <text x="154" y="170" font-size="76" letter-spacing="8">SKY</text>
+  </g>
+</svg>

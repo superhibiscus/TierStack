@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450">
+  <defs>
+    <radialGradient id="sun"><stop stop-color="#fffcdc"/><stop offset=".55" stop-color="#ffbe72"/><stop offset="1" stop-color="#d95129"/></radialGradient>
+    <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#ffe8ae"/><stop offset="1" stop-color="#ffe8ae" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="300" height="450" fill="#201b28"/>
+  <circle cx="150" cy="165" r="126" fill="url(#sun)"/>
+  <path d="M0 94l73 50 21 65 50 43h12l50-76 21-5 73-40v319H0z" fill="#201b28"/>
+  <path d="M147 145h6v106l108 165H39l108-165z" fill="url(#beam)"/>
+  <text x="150" y="367" fill="#fff8d8" font-family="serif" text-anchor="middle" font-size="38" letter-spacing="2">From Light</text>
+</svg>
