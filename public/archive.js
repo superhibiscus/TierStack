@@ -303,6 +303,27 @@ function updateYearPicker(years,year){
  older.onclick=()=>move(years[pos+1])
  newer.onclick=()=>move(years[pos-1])
 }
+// Keep the previous cards only for their exit. The live grid, its ID and all
+// controls are ready immediately, even when switching again during the fade.
+function leaveAwardGrid(grid,byCategory){
+ const stage=grid.parentElement
+ const switching=!reduced.matches&&byCategory!==grid.classList.contains('categories')
+ const height=switching?stage.getBoundingClientRect().height:0
+ stage.querySelector('.awardGrid[inert]')?.remove()
+ for(const animation of stage.getAnimations())animation.cancel()
+ if(!height)return 0
+ const outgoing=grid.cloneNode(false)
+ outgoing.removeAttribute('id')
+ outgoing.inert=true
+ outgoing.append(...grid.children)
+ stage.prepend(outgoing)
+ const shift=byCategory?-16:16
+ const fade=outgoing.animate([{opacity:1},{opacity:0,transform:`translateX(${shift}px)`}],{
+   duration:165,easing:'ease-in-out',fill:'forwards'
+ })
+ fade.onfinish=()=>outgoing.remove()
+ return height
+}
 function renderArchive(requested){
  const years=awardYears(),year=years.includes(requested)?requested:years[0]
  document.title='The Game Awards '+year+' · TierStack'
@@ -322,7 +343,7 @@ function renderArchive(requested){
          <input type="search" id="awardSearch" aria-label="Игра, актёр или категория за выбранный год" placeholder="Игра, актёр или категория" autocomplete="off" maxlength="100">
        </label>
      </div>
-     <div id="awardGrid"></div>
+     <div class="awardStage"><div class="awardGrid" id="awardGrid"></div></div>
      <div class="sr" role="status" id="archiveStatus"></div>
      <button id="moreAwards" class="glass" aria-controls="awardGrid">Показать ещё ${icon('down',17)}</button>
      <footer class="awardFoot"><a href="https://thegameawards.com/rewind" target="_blank" rel="noopener noreferrer">Официальный архив The Game Awards ${icon('external',15)}</a></footer>
@@ -338,11 +359,13 @@ function renderArchive(requested){
  $('.finalists').onclick=()=>showCategory(hero,year)
  function filter(byCategory=categories.getAttribute('aria-pressed')==='true'){
    const q=norm(input.value)
+   const height=leaveAwardGrid(grid,byCategory)
    games.setAttribute('aria-pressed',String(!byCategory))
    categories.setAttribute('aria-pressed',String(byCategory))
    const items=byCategory?matchingGroups(groups,q):ceremonyGames(groups,q).filter(g=>q||g.name!==hero.winner.name)
    grid.classList.toggle('categories',byCategory)
    grid.classList.toggle('searching',!!q)
+   grid.classList.toggle('switched',!!height)
    grid.replaceChildren()
    function append(){
      const first=grid.childElementCount
@@ -369,6 +392,9 @@ function renderArchive(requested){
      grid.innerHTML=`<div class="noAwards"><p>За ${year} год совпадений нет</p><button class="glass">Сбросить поиск</button></div>`
      grid.querySelector('button').onclick=()=>{input.value='';filter();input.focus()}
    }
+   if(height)animate(grid.parentElement,[
+     {height:height+'px'},{height:grid.getBoundingClientRect().height+'px'}
+   ],360,'cubic-bezier(.33,0,.2,1)')
  }
  input.oninput=()=>filter()
  games.onclick=()=>{if(grid.classList.contains('categories'))filter(false)}
