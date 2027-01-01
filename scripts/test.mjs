@@ -680,6 +680,40 @@ test('В карточке TGA различаются победы, номина�
  assert.equal(awardCount(21),'21 номинация')
  `)
 })
+test('Выбор года TGA показывает все церемонии и возвращает фокус после выбора',()=>{
+ editorTest(`
+ const years=awardYears(),html=yearPicker(years)
+ assert.deepEqual([...html.matchAll(/data-year="([0-9]+)"/g)].map(m=>Number(m[1])),years)
+ let focused=null
+ const button=()=>({
+   isConnected:true,querySelector(){return this},setAttribute(name,value){this[name]=value},
+   focus(){focused=this},closest(){return this}
+ })
+ const nodes=new Map(['#yearPanel','#awardYear','#olderYears','#newerYears'].map(id=>[id,button()]))
+ const choices=years.map(year=>Object.assign(button(),{dataset:{year:String(year)}}))
+ document.querySelector=id=>nodes.get(id)
+ document.querySelectorAll=selector=>selector==='#yearPanel button'?choices:[]
+ const trigger=$('#awardYear'),panel=$('#yearPanel')
+ updateYearPicker(years,years[0])
+ assert.equal($('#newerYears').disabled,true)
+ assert.equal($('#olderYears').disabled,false)
+ trigger.onclick()
+ assert.equal(focused,choices[0])
+ assert.equal(focused['aria-current'],'true')
+ assert.equal(trigger['aria-expanded'],'true')
+ for(const [key,i] of [['ArrowDown',1],['ArrowRight',2],['ArrowDown',6],['End',years.length-1]]){
+   panel.onkeydown({target:focused,key,preventDefault(){}})
+   assert.equal(focused,choices[i])
+ }
+ panel.onclick({target:focused})
+ assert.equal(location.hash,'/awards/'+years.at(-1))
+ assert.equal(focused,trigger)
+ assert.equal(trigger['aria-expanded'],'false')
+ updateYearPicker(years,years.at(-1))
+ assert.equal($('#olderYears').disabled,true)
+ assert.equal($('#newerYears').disabled,false)
+ `)
+})
 test('Архив TGA воспроизводит все номинации из карточек без потерь и повторов',()=>{
  editorTest(`
  const years=awardYears()
@@ -726,10 +760,12 @@ test('Архив ищет игры, актёров и категории в вы
 test('Карточки TGA объединяют победы по игре и находят номинантов и актёров без побед',()=>{
  editorTest(`
  for(const y of awardYears()){
-   const groups=ceremony(y),winners=ceremonyGames(groups)
-   assert.equal(new Set(winners.map(g=>g.name)).size,winners.length)
+   const groups=ceremony(y),games=ceremonyGames(groups),winners=games.filter(g=>g.wins)
+   const names=new Set(groups.flatMap(g=>[g.winner,...g.nominees].map(item=>item.name)))
+   assert.equal(games.length,names.size)
+   assert.deepEqual(new Set(games.map(g=>g.name)),names)
+   assert.ok(games.every((g,i)=>!i||games[i-1].wins>=g.wins))
    assert.equal(winners.reduce((n,g)=>n+g.wins,0),groups.length)
-   assert.ok(winners.every((g,i)=>g.wins&&(!i||winners[i-1].wins>=g.wins)))
    assert.ok(winners.every(g=>groups.some(c=>c.winner.name===g.name)))
  }
  const y23=ceremony(2023)
@@ -739,6 +775,7 @@ test('Карточки TGA объединяют победы по игре и н
  assert.equal(ceremonyGames(y23,norm('алан')).length,1)
  const nominee=ceremonyGames(y23,norm('Idris Elba'))[0]
  assert.equal(nominee.wins,0)
+ assert.ok(ceremonyGames(y23).some(game=>game.name===nominee.name))
  assert.match(archiveCard(nominee,false,0,''),/3 номинации/)
  assert.equal(ceremonyGames(y23,norm('режиссура'))[0].name,alan.name)
  const group=y23.find(c=>c.key==='acting')

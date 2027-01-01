@@ -43,6 +43,8 @@ const statusMeta={
 }
 const shelfTitle=id=>statusMeta[id]?.label||id
 const paths={
+ controller:'M7 6h10c2 0 3 2 3.5 4l1.5 7a2.5 2.5 0 0 1-4.3 2L15 16H9l-2.7 3A2.5 2.5 0 0 1 2 17l1.5-7C4 8 5 6 7 6Zm-.5 5.5h4M8.5 9.5v4M15 12.5h.2M17 10.5h.2',
+ categories:'M3.5 3.5h6v6h-6zM14.5 3.5h6v6h-6zM3.5 14.5h6v6h-6zM14.5 14.5h6v6h-6z',
  captions:'M4 5h16M4 10h16M4 15h11M4 20h8',
  playing:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8l6 4-6 4Z',
  dropped:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9h6v6H9Z',
@@ -82,9 +84,10 @@ function updateTheme(change=false){
    document.documentElement.dataset.theme=isLight()?'dark':'light'
    try{localStorage.setItem('ts:theme',document.documentElement.dataset.theme)}catch{}
  }
- $('#theme').innerHTML=icon(isLight()?'moon':'sun',21)
- $('#theme').title=isLight()?'Тёмная тема':'Светлая тема'
- $('#theme').setAttribute('aria-label','Включить '+(isLight()?'тёмную':'светлую')+' тему')
+ const theme=$('#theme'),label=isLight()?'Тёмная тема':'Светлая тема'
+ theme.innerHTML=icon(isLight()?'moon':'sun',21)+'<span>'+label+'</span>'
+ theme.title=label
+ theme.setAttribute('aria-label',label)
  $('meta[name=theme-color]').content=isLight()?'#ffffff':'#000000'
 }
 // Use the January year so a December opt-out lasts through the same holiday.
@@ -304,6 +307,49 @@ function tone(i,n){return ['#ff978f','#ffb181','#ffd588','#dfe990','#a2e8b3','#8
 function fallback(text='Список недоступен'){
  editor.innerHTML=`<section class="errorPage"><h1>${esc(text)}</h1><p>Личные списки хранятся в браузере, где их создали. Если это ссылка от друга, проверь, что она скопирована целиком.</p><div class="actions">${btn('lists','Мои тир-листы','folder')}${btn('start','Создать тир-лист','plus','primary')}</div></section>`
 }
+// The site menu and the year picker are non-modal disclosures. Tab can leave either.
+let flyout
+function closeFlyout(restore=false){
+ if(!flyout)return
+ const {trigger,panel}=flyout
+ flyout=null
+ trigger.setAttribute('aria-expanded','false')
+ if(restore&&trigger.isConnected)trigger.focus({preventScroll:true})
+ panel.inert=true
+}
+function toggleFlyout(trigger,panel,focusTarget){
+ const same=flyout?.trigger===trigger
+ closeFlyout(same)
+ if(same)return
+ flyout={trigger,panel}
+ panel.inert=false
+ trigger.setAttribute('aria-expanded','true')
+ focusTarget?.focus({preventScroll:true})
+}
+function dismissOutside({target}){
+ if(flyout&&!flyout.panel.contains(target)&&!flyout.trigger.contains(target))closeFlyout()
+}
+// Keep the backdrop under the finger until the browser has chosen the click target.
+document.addEventListener('click',dismissOutside,true)
+document.addEventListener('focusin',dismissOutside)
+document.addEventListener('keydown',event=>{
+ if(flyout&&event.key==='Escape'){
+   event.preventDefault()
+   closeFlyout(true)
+ }
+})
+const menuToggle=$('#menuToggle'),siteNav=$('#siteNav')
+menuToggle.addEventListener('click',()=>toggleFlyout(menuToggle,siteNav))
+siteNav.addEventListener('click',event=>{
+ if(event.target.closest('a,.my'))closeFlyout(true)
+})
+phone.addEventListener?.('change',()=>{
+ if(!phone.matches){
+   closeFlyout()
+   siteNav.inert=false
+ }
+})
+
 function archiveNavigation(active,previous){
  const link=$('.awardLink')
  if(active===document.body.classList.contains('archivePage'))return
@@ -339,6 +385,7 @@ async function showArchive(year,token){
  }
 }
 async function route(event){
+ closeFlyout()
  const token=++routeToken
  closeModal()
  collapseSearch()

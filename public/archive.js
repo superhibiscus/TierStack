@@ -33,13 +33,12 @@ function matchingGroups(groups,q){
  return groups.filter(g=>norm(g.label).includes(q)||awardMatch(g.winner,q)||g.nominees.some(n=>awardMatch(n,q)))
 }
 
-// Some games won several awards. Show one cover per title in the winners view.
+// One card per title. Nominees without wins follow the winners.
 function ceremonyGames(groups,q=''){
  const games=new Map()
  for(const group of groups){
    for(const entry of [group.winner,...group.nominees]){
      const won=entry===group.winner
-     if(!q&&!won)continue
      if(q&&!awardMatch(entry,q)&&!(won&&norm(group.label).includes(q)))continue
      if(!games.has(entry.name))games.set(entry.name,entry)
    }
@@ -55,8 +54,7 @@ function awardPoster(item,eager=false){
 }
 function finalistStack({winner,nominees}){
  const peers=nominees.filter(n=>n.id).sort((a,b)=>Number(!!archiveGame(b.id))-Number(!!archiveGame(a.id)))
- const lines=Array.from({length:14},(_,i)=>`M-12 ${200+5*i}Q210 ${224-10*i} 373 ${202+i}T850 ${35-i*4}`).join('')
- return `<svg class="goldLines" viewBox="0 0 820 320" aria-hidden="true"><path d="${lines}"/></svg>
+ return `<div class="awardGlow"></div>
    <div class="finalistStack" aria-hidden="true">
      ${peers.slice(0,2).map(n=>awardPoster(n,true)).join('')}${awardPoster(winner,true)}
    </div>`
@@ -66,15 +64,19 @@ function nomineeName(item){
 }
 function awardSpotlight(group){
  const {winner}=group
+ const laurel=`<svg width="20" height="25" viewBox="0 0 20 25" aria-hidden="true" fill="currentColor">
+   <path d="M6.6 7.9C5.7 4.7 7.4 2.2 11.6.4c-.5 3.3-2.3 5.9-5 7.5Zm-1.2 4.5C2.5 11 1.1 8.3 1.7 4.8c2.8 1.8 4 4.6 3.7 7.6Zm.9.4C7 9.3 9 7.4 12.7 6.7c-1.3 3.4-3.5 5.3-6.4 6.1ZM7 17.4C3.2 16.9 1 14.8.3 11.1c3.5.9 5.7 3 6.7 6.3ZM8 17c-.1-3.2 1.6-5.3 5-6.7C12.6 13.4 11 15.7 8 17Zm4 4.3c-3.5.5-6.6-.7-8.6-3.2 3.5-.3 6.6.8 8.6 3.2Zm.1-1.1c-1-3 0-5.4 2.5-7.7.7 3-.1 5.6-2.5 7.7Z"/>
+   <path d="M6.6 8.4c-2.8 8.7 6.3 14.4 12.1 15" fill="none" stroke="currentColor" stroke-linecap="round"/>
+ </svg>`
  return `<section class="awardFeature" aria-labelledby="winnerTitle">
    <div class="awardScene">${finalistStack(group)}</div>
    <div class="awardCopy">
-     <div class="awardKicker">${icon('trophy',20)}Игра года</div>
+     <div class="awardKicker">${laurel}Игра года${laurel}</div>
      <h2 id="winnerTitle">${esc(winner.name)}</h2>
      <button class="winnerStats" aria-haspopup="dialog" aria-label="${esc(winner.name)} · ${awardCount(winner.wins,true)} · ${awardCount(winner.total)}">
        ${awardCount(winner.wins,true)} <span>·</span> ${awardCount(winner.total)} ${icon('next',16)}
      </button>
-     <button class="finalists" aria-haspopup="dialog">Все номинанты ${icon('external',16)}</button>
+     <button class="finalists" aria-haspopup="dialog">${icon('stack',17)}Все номинанты</button>
    </div>
  </section>`
 }
@@ -125,7 +127,7 @@ function archiveCard(item,byCategory,index,q){
  const result=game.wins?awardCount(game.wins,true):awardCount(game.total)
  const subtitle=byCategory?nomineeName(game):result
  const match=byCategory&&q&&item.nominees.find(n=>awardMatch(n,q))
- return `<button class="awardCard" data-index="${index}" aria-haspopup="dialog">
+ return `<button class="awardCard" data-index="${index}" style="--order:${index%6}" aria-haspopup="dialog">
    ${awardPoster(game)}
    <span class="awardInfo">
      <strong>${esc(label)}</strong>
@@ -135,8 +137,50 @@ function archiveCard(item,byCategory,index,q){
      </span>
      ${match?`<small>В номинации — ${esc(match.person||match.name)}</small>`:''}
    </span>
-   ${icon('next',17)}
+   ${byCategory?icon('next',17):''}
  </button>`
+}
+function yearPicker(years){
+ return `<div class="yearRail">
+   <button id="olderYears" class="yearStep" aria-label="Предыдущий год">${icon('prev',19)}</button>
+   <button id="awardYear" aria-expanded="false" aria-controls="yearPanel"><span></span>${icon('down',16)}</button>
+   <div id="yearPanel" role="group" aria-label="Год церемонии">
+     ${years.map((year,i)=>`<button data-year="${year}">${i?'':icon('trophy',17)+'<span>Последняя церемония</span>'}${year}</button>`).join('')}
+   </div>
+   <button id="newerYears" class="yearStep" aria-label="Следующий год">${icon('next',19)}</button>
+ </div>`
+}
+function updateYearPicker(years,year){
+ const trigger=$('#awardYear'),panel=$('#yearPanel'),older=$('#olderYears'),newer=$('#newerYears')
+ const pos=years.indexOf(year),buttons=$$('#yearPanel button')
+ const move=y=>{location.hash='/awards/'+y}
+ trigger.querySelector('span').textContent=year
+ trigger.setAttribute('aria-label','Год церемонии — '+year)
+ buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===pos)))
+ trigger.onclick=()=>{
+   toggleFlyout(trigger,panel,buttons[pos])
+   if(flyout?.panel===panel)panel.scrollTop=Math.max(0,buttons[pos].offsetTop-panel.clientHeight/2)
+ }
+ panel.onclick=event=>{
+   const option=event.target.closest('[data-year]')
+   if(!option)return
+   closeFlyout(true)
+   if(Number(option.dataset.year)!==year)move(option.dataset.year)
+ }
+ panel.onkeydown=event=>{
+   const i=buttons.indexOf(event.target)
+   if(i<0)return
+   // The latest ceremony spans the first row, the archive has four columns.
+   const next={ArrowLeft:i-1,ArrowRight:i+1,ArrowDown:i?i+4:1,ArrowUp:Math.max(0,i-4),Home:0,End:buttons.length-1}
+   if(!Object.hasOwn(next,event.key))return
+   event.preventDefault()
+   buttons[next[event.key]]?.focus()
+ }
+ if((!pos&&document.activeElement===newer)||(pos===years.length-1&&document.activeElement===older))trigger.focus({preventScroll:true})
+ older.disabled=pos===years.length-1
+ newer.disabled=pos===0
+ older.onclick=()=>move(years[pos+1])
+ newer.onclick=()=>move(years[pos-1])
 }
 function renderArchive(requested){
  const years=awardYears(),year=years.includes(requested)?requested:years[0]
@@ -145,17 +189,13 @@ function renderArchive(requested){
    editor.innerHTML=`<div id="awardArchive">
      <div class="archiveHead">
        <h1>The Game Awards</h1>
-       <div class="yearRail">
-         <button id="olderYears" aria-label="Предыдущий год">${icon('prev',19)}</button>
-         <label><select id="awardYear" aria-label="Год церемонии">${years.map(y=>`<option>${y}</option>`).join('')}</select>${icon('down',16)}</label>
-         <button id="newerYears" aria-label="Следующий год">${icon('next',19)}</button>
-       </div>
+       ${yearPicker(years)}
      </div>
      <div id="ceremony"></div>
      <div class="archiveBar">
        <div class="awardModes" role="group" aria-label="Показать">
-         <button id="showWinners" aria-pressed="true">Победители</button>
-         <button id="showCategories" aria-pressed="false">Номинации</button>
+         <button id="showGames" aria-controls="awardGrid" aria-pressed="true">${icon('controller',19)}По играм</button>
+         <button id="showCategories" aria-controls="awardGrid" aria-pressed="false">${icon('categories',18)}По категориям</button>
        </div>
        <label class="archiveSearch">${icon('search',19)}
          <input type="search" id="awardSearch" aria-label="Игра, актёр или категория за выбранный год" placeholder="Игра, актёр или категория" autocomplete="off" maxlength="100">
@@ -167,28 +207,20 @@ function renderArchive(requested){
      <footer class="awardFoot"><a href="https://thegameawards.com/rewind" target="_blank" rel="noopener noreferrer">Официальный архив The Game Awards ${icon('external',15)}</a></footer>
    </div>`
  }
- const select=$('#awardYear'),older=$('#olderYears'),newer=$('#newerYears')
- const move=y=>{location.hash='/awards/'+y}
- select.value=String(year)
- select.onchange=()=>move(select.value)
- const pos=years.indexOf(year)
- older.disabled=pos===years.length-1
- newer.disabled=pos===0
- older.onclick=()=>move(years[pos+1])
- newer.onclick=()=>move(years[pos-1])
+ updateYearPicker(years,year)
  const groups=ceremony(year),hero=groups[0]
  const input=$('#awardSearch'),grid=$('#awardGrid'),more=$('#moreAwards')
- const games=$('#showWinners'),categories=$('#showCategories')
+ const games=$('#showGames'),categories=$('#showCategories')
  $('#ceremony').innerHTML=awardSpotlight(hero)
  $('.winnerStats').onclick=()=>showWinner(hero.winner,groups,year)
  $('.finalists').onclick=()=>showCategory(hero,year)
  function filter(byCategory=categories.getAttribute('aria-pressed')==='true'){
    const q=norm(input.value)
-   games.textContent=q?'Игры':'Победители'
    games.setAttribute('aria-pressed',String(!byCategory))
    categories.setAttribute('aria-pressed',String(byCategory))
    const items=byCategory?matchingGroups(groups,q):ceremonyGames(groups,q).filter(g=>q||g.name!==hero.winner.name)
    grid.classList.toggle('categories',byCategory)
+   grid.classList.toggle('searching',!!q)
    grid.replaceChildren()
    function append(){
      const first=grid.childElementCount
@@ -200,7 +232,7 @@ function renderArchive(requested){
        card.focus({preventScroll:true})
        card.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'})
      }
-     $('#archiveStatus').textContent=year+' · '+(byCategory?'Номинации':games.textContent)+' · Показано '+end+' из '+items.length
+     $('#archiveStatus').textContent=year+' · '+(byCategory?categories.textContent:games.textContent)+' · Показано '+end+' из '+items.length
    }
    append()
    more.onclick=append
@@ -217,8 +249,8 @@ function renderArchive(requested){
    }
  }
  input.oninput=()=>filter()
- games.onclick=()=>filter(false)
- categories.onclick=()=>filter(true)
+ games.onclick=()=>{if(grid.classList.contains('categories'))filter(false)}
+ categories.onclick=()=>{if(!grid.classList.contains('categories'))filter(true)}
  filter()
 }
 

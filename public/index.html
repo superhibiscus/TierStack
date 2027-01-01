@@ -166,48 +166,52 @@
     })()
   </script>
   <button class="skip" data-action="skip">Перейти к содержимому</button>
+  <svg class="garland" aria-hidden="true" focusable="false" viewBox="0 0 720 76" fill="none">
+    <defs>
+      <radialGradient id="bulbGlow">
+        <stop stop-color="currentColor" stop-opacity=".65"/>
+        <stop offset=".34" stop-color="currentColor" stop-opacity=".16"/>
+        <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+      </radialGradient>
+      <g id="bulb">
+        <path d="M0 0v5" stroke="var(--wire)" stroke-width="2.5"/>
+        <circle cy="8" r="20" fill="url(#bulbGlow)"/>
+        <ellipse cy="8" rx="2.8" ry="3.9" fill="currentColor" stroke="var(--rim)"/>
+        <ellipse cy="7" rx="1.5" ry="2.5" fill="#fff" opacity=".8"/>
+      </g>
+      <g id="crystal" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path id="branch" d="M0-10V10M-3-7L0-4 3-7M-3 7L0 4 3 7"/>
+        <use href="#branch" transform="rotate(60)"/>
+        <use href="#branch" transform="rotate(120)"/>
+      </g>
+      <g id="strand">
+        <path d="M8-4Q184 37 360 37M160 24v13" stroke="var(--wire)"/>
+        <use href="#bulb" x="40" y="3"/>
+        <use href="#bulb" x="80" y="11" color="var(--ice)"/>
+        <use href="#bulb" x="120" y="18"/>
+        <path d="M160 35q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8" fill="currentColor"/>
+        <use href="#bulb" x="200" y="29"/>
+        <use href="#bulb" x="240" y="32" color="var(--ice)"/>
+        <use href="#bulb" x="280" y="35"/>
+        <use href="#bulb" x="320" y="36.5"/>
+      </g>
+    </defs>
+    <use href="#strand"/>
+    <use href="#strand" transform="translate(720 0) scale(-1 1)"/>
+    <path d="M360 37v13" stroke="var(--wire)"/>
+    <use href="#crystal" x="360" y="60" color="var(--ice)"/>
+  </svg>
   <header class="top">
-    <svg class="garland" aria-hidden="true" focusable="false" viewBox="0 0 720 76" fill="none">
-      <defs>
-        <radialGradient id="bulbGlow">
-          <stop stop-color="currentColor" stop-opacity=".65"/>
-          <stop offset=".34" stop-color="currentColor" stop-opacity=".16"/>
-          <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
-        </radialGradient>
-        <g id="bulb">
-          <path d="M0 0v5" stroke="var(--wire)" stroke-width="2.5"/>
-          <circle cy="8" r="20" fill="url(#bulbGlow)"/>
-          <ellipse cy="8" rx="2.8" ry="3.9" fill="currentColor" stroke="var(--rim)"/>
-          <ellipse cy="7" rx="1.5" ry="2.5" fill="#fff" opacity=".8"/>
-        </g>
-        <g id="crystal" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path id="branch" d="M0-10V10M-3-7L0-4 3-7M-3 7L0 4 3 7"/>
-          <use href="#branch" transform="rotate(60)"/>
-          <use href="#branch" transform="rotate(120)"/>
-        </g>
-        <g id="strand">
-          <path d="M8-4Q184 37 360 37M160 24v13" stroke="var(--wire)"/>
-          <use href="#bulb" x="40" y="3"/>
-          <use href="#bulb" x="80" y="11" color="var(--ice)"/>
-          <use href="#bulb" x="120" y="18"/>
-          <path d="M160 35q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8" fill="currentColor"/>
-          <use href="#bulb" x="200" y="29"/>
-          <use href="#bulb" x="240" y="32" color="var(--ice)"/>
-          <use href="#bulb" x="280" y="35"/>
-          <use href="#bulb" x="320" y="36.5"/>
-        </g>
-      </defs>
-      <use href="#strand"/>
-      <use href="#strand" transform="translate(720 0) scale(-1 1)"/>
-      <path d="M360 37v13" stroke="var(--wire)"/>
-      <use href="#crystal" x="360" y="60" color="var(--ice)"/>
-    </svg>
     <a class="brand" href="#" aria-label="TierStack, главная"><img alt="" src="logo.svg" width="36" height="36">TierStack</a>
-    <nav>
+    <button class="circle glass" id="menuToggle" aria-label="Меню" aria-expanded="false" aria-controls="siteNav">
+      <span aria-hidden="true"></span>
+    </button>
+    <nav id="siteNav" aria-label="Навигация">
       <a class="button glass awardLink" href="#/awards" aria-label="Награды The Game Awards" title="The Game Awards"><i data-icon="trophy"></i><span>Награды</span></a>
       <button class="my glass" data-action="lists"><i data-icon="folder"></i><span>Мои тир-листы</span></button>
       <button class="circle glass" id="winterToggle" aria-label="Новогоднее оформление" hidden>
         <svg width="23" height="23" viewBox="-12 -12 24 24" aria-hidden="true"><use href="#crystal"/></svg>
+        <span>Новогоднее оформление</span>
       </button>
       <button class="circle glass" id="theme" data-action="theme" aria-label="Сменить тему"></button>
     </nav>
