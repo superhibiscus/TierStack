@@ -72,7 +72,9 @@ const paths={
  upload:'M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4',
  settings:'M9.6 3.4a1.6 1.6 0 0 1 1.5-1.2h1.8a1.6 1.6 0 0 1 1.5 1.2l.4 1.3 2 1.2 1.4-.3a1.6 1.6 0 0 1 1.8.8L21 8a1.6 1.6 0 0 1-.2 1.9l-1 1v2.2l1 1a1.6 1.6 0 0 1 .2 1.9l-1 1.6a1.6 1.6 0 0 1-1.8.8l-1.4-.3-2 1.2-.4 1.3a1.6 1.6 0 0 1-1.5 1.2h-1.8a1.6 1.6 0 0 1-1.5-1.2l-.4-1.3-2-1.2-1.4.3a1.6 1.6 0 0 1-1.8-.8L3 16a1.6 1.6 0 0 1 .2-1.9l1-1v-2.2l-1-1A1.6 1.6 0 0 1 3 8l1-1.6a1.6 1.6 0 0 1 1.8-.8l1.4.3 2-1.2.4-1.3ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z'
 }
-const icon=(name,size=19)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
+const icon=(name,size=19)=>name==='cup'
+ ?`<svg class="winnerCup" aria-hidden="true" width="${size}" height="${size}"><use href="#tierCup"/></svg>`
+ :`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
 const btn=(action,text,ico='',style='glass',attr='')=>`<button class="${style}" data-action="${action}" ${attr}>${ico?icon(ico):''}${text}</button>`
 const circle=(action,ico,label,attr='')=>btn(action,'',ico,'circle',`aria-label="${label}" title="${label}" ${attr}`)
 const attr=id=>`data-id="${esc(id)}"`
@@ -362,7 +364,7 @@ function archiveNavigation(active,previous){
    link.title=label
  }else{
    link.href='#/awards'
-   link.innerHTML=icon('trophy')+'<span>Награды</span>'
+   link.innerHTML=icon('cup')+'<span>Награды</span>'
    link.setAttribute('aria-label','Награды The Game Awards')
    link.title='The Game Awards'
  }

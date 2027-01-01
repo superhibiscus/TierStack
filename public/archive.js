@@ -52,33 +52,77 @@ function awardPoster(item,eager=false){
  return `<span class="art" aria-hidden="true"><span>${esc(initials)}</span>${src?
    `<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(src)}">`:''}</span>`
 }
+// Draw each ribbon as one path. Motion only transforms the two layers, never the individual curves.
+function awardRibbons(){
+ const strands=Array.from({length:24},(_,i)=>i)
+ const high=strands.map(i=>`M-20 ${299+i*6} C280 ${467-i*2} 390 ${-35+i*10} 720 ${133+i*4} S1070 ${312-i*12} 1280 ${-40-i*3}`).join('')
+ const low=strands.map(i=>`M120 ${130+i*12} C380 ${320+i*9} 550 ${401-i*4} 830 ${222+i*5} S1110 ${-20+i*11} 1280 ${136+i*9}`).join('')
+ return `<svg class="awardRibbons" viewBox="0 0 1200 320" preserveAspectRatio="none" fill="none" stroke="url(#goldThread)" aria-hidden="true">
+   <defs>
+     <linearGradient id="goldThread">
+       <stop stop-color="currentColor" stop-opacity="0"/>
+       <stop offset=".28" stop-color="currentColor" stop-opacity=".16"/>
+       <stop offset=".49" stop-color="currentColor" stop-opacity=".95"/>
+       <stop offset=".69" stop-color="currentColor" stop-opacity=".24"/>
+       <stop offset=".88" stop-color="currentColor"/>
+       <stop offset="1" stop-color="currentColor" stop-opacity=".4"/>
+     </linearGradient>
+   </defs>
+   <path d="${high}"/><path d="${low}"/>
+ </svg>`
+}
 function finalistStack({winner,nominees}){
  const peers=nominees.filter(n=>n.id).sort((a,b)=>Number(!!archiveGame(b.id))-Number(!!archiveGame(a.id)))
- return `<div class="awardGlow"></div>
-   <div class="finalistStack" aria-hidden="true">
-     ${peers.slice(0,2).map(n=>awardPoster(n,true)).join('')}${awardPoster(winner,true)}
-   </div>`
+ return `<div class="finalistStack">
+   ${peers.slice(0,2).map(n=>awardPoster(n,true)).join('')}${awardPoster(winner,true)}
+ </div>`
 }
 function nomineeName(item){
  return item.person?`${esc(item.person)} <small>${esc(item.name)}</small>`:esc(item.name)
 }
 function awardSpotlight(group){
  const {winner}=group
- const laurel=`<svg width="20" height="25" viewBox="0 0 20 25" aria-hidden="true" fill="currentColor">
-   <path d="M6.6 7.9C5.7 4.7 7.4 2.2 11.6.4c-.5 3.3-2.3 5.9-5 7.5Zm-1.2 4.5C2.5 11 1.1 8.3 1.7 4.8c2.8 1.8 4 4.6 3.7 7.6Zm.9.4C7 9.3 9 7.4 12.7 6.7c-1.3 3.4-3.5 5.3-6.4 6.1ZM7 17.4C3.2 16.9 1 14.8.3 11.1c3.5.9 5.7 3 6.7 6.3ZM8 17c-.1-3.2 1.6-5.3 5-6.7C12.6 13.4 11 15.7 8 17Zm4 4.3c-3.5.5-6.6-.7-8.6-3.2 3.5-.3 6.6.8 8.6 3.2Zm.1-1.1c-1-3 0-5.4 2.5-7.7.7 3-.1 5.6-2.5 7.7Z"/>
-   <path d="M6.6 8.4c-2.8 8.7 6.3 14.4 12.1 15" fill="none" stroke="currentColor" stroke-linecap="round"/>
- </svg>`
+ const wins=awardCount(winner.wins,true),total=awardCount(winner.total)
  return `<section class="awardFeature" aria-labelledby="winnerTitle">
-   <div class="awardScene">${finalistStack(group)}</div>
+   ${awardRibbons()}
+   <div class="awardScene" aria-hidden="true">${finalistStack(group)}</div>
    <div class="awardCopy">
-     <div class="awardKicker">${laurel}Игра года${laurel}</div>
+     <div class="awardKicker">${icon('cup',40)}Игра года</div>
      <h2 id="winnerTitle">${esc(winner.name)}</h2>
-     <button class="winnerStats" aria-haspopup="dialog" aria-label="${esc(winner.name)} · ${awardCount(winner.wins,true)} · ${awardCount(winner.total)}">
-       ${awardCount(winner.wins,true)} <span>·</span> ${awardCount(winner.total)} ${icon('next',16)}
-     </button>
-     <button class="finalists" aria-haspopup="dialog">${icon('stack',17)}Все номинанты</button>
+     <div class="awardActions">
+       <button class="winnerStats" aria-haspopup="dialog" aria-label="Награды ${esc(winner.name)} · ${wins} · ${total}">
+         <span class="winnerAction">${wins} <i aria-hidden="true"></i> ${total}
+           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+         </span>
+       </button>
+       <button class="finalists" aria-haspopup="dialog" aria-label="Все номинанты на игру года">
+         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="5" width="11" height="16" rx="2.5"/><path d="m6.5 18-3-12q-.5-2 1.5-2.5l8-2"/></svg>
+         <span><span class="allNominees">Все </span>номинанты</span>
+       </button>
+     </div>
    </div>
  </section>`
+}
+// Track only mouse movement inside this banner. No render loop while the pointer is still.
+function followWinner(feature){
+ const mouse=matchMedia('(hover:hover) and (pointer:fine)')
+ let frame=0
+ feature.onpointermove=event=>{
+   if(event.pointerType!=='mouse'||!mouse.matches||reduced.matches||frame)return
+   frame=requestAnimationFrame(()=>{
+     frame=0
+     const box=feature.getBoundingClientRect()
+     if(!box.width||!box.height)return
+     feature.style.setProperty('--aim-x',((event.clientX-box.left)/box.width-.5).toFixed(3))
+     feature.style.setProperty('--aim-y',((event.clientY-box.top)/box.height-.5).toFixed(3))
+   })
+ }
+ feature.onpointerleave=feature.onpointercancel=()=>{
+   cancelAnimationFrame(frame)
+   frame=0
+   feature.style.removeProperty('--aim-x')
+   feature.style.removeProperty('--aim-y')
+ }
 }
 function participantList(group,q=''){
  return `<ul class="awardPeople">${[group.winner,...group.nominees].map(item=>{
@@ -145,7 +189,7 @@ function yearPicker(years){
    <button id="olderYears" class="yearStep" aria-label="Предыдущий год">${icon('prev',19)}</button>
    <button id="awardYear" aria-expanded="false" aria-controls="yearPanel"><span></span>${icon('down',16)}</button>
    <div id="yearPanel" role="group" aria-label="Год церемонии">
-     ${years.map((year,i)=>`<button data-year="${year}">${i?'':icon('trophy',17)+'<span>Последняя церемония</span>'}${year}</button>`).join('')}
+     ${years.map((year,i)=>`<button data-year="${year}">${i?'':icon('cup',20)+'<span>Последняя церемония</span>'}${year}</button>`).join('')}
    </div>
    <button id="newerYears" class="yearStep" aria-label="Следующий год">${icon('next',19)}</button>
  </div>`
@@ -212,6 +256,7 @@ function renderArchive(requested){
  const input=$('#awardSearch'),grid=$('#awardGrid'),more=$('#moreAwards')
  const games=$('#showGames'),categories=$('#showCategories')
  $('#ceremony').innerHTML=awardSpotlight(hero)
+ followWinner($('.awardFeature'))
  $('.winnerStats').onclick=()=>showWinner(hero.winner,groups,year)
  $('.finalists').onclick=()=>showCategory(hero,year)
  function filter(byCategory=categories.getAttribute('aria-pressed')==='true'){

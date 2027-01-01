@@ -102,6 +102,8 @@ body:not(.archivePage) .awardLink{
  background:linear-gradient(125deg,var(--tint),transparent 90%),var(--soft);
  box-shadow:inset 0 1px var(--shine),0 3px 14px #0001
 }
+#awardArt{position:absolute;pointer-events:none}
+.awardLink .winnerCup{width:22px;height:22px}
 .awardLink svg{transition:transform .28s var(--ease)}
 @media(hover:hover){
  body:not(.archivePage) .awardLink:hover{background-color:var(--tint);border-color:var(--gold)}
@@ -177,10 +179,11 @@ body:not(.archivePage) .awardLink{
 /* One viewport anchor keeps the centre crystal fixed across all three layouts. */
 .garland,.snow{display:none;pointer-events:none;user-select:none}
 .winter .garland{
- --wire:#817461;--ice:#daeaff;color:#ffcf86;display:block;position:absolute;top:-3px;left:50vw;
- transform:translateX(-50%);z-index:2;width:clamp(240px,calc(100vw - 940px),346px);height:auto;opacity:.92
+ --wire:#817461;--ice:#daeaff;color:#ffcf86;display:block;position:absolute;top:-4px;left:50vw;
+ transform:translateX(-50%);z-index:2;width:clamp(320px,calc(116vw - 1010px),720px);height:auto;opacity:.92
 }
-.editing .garland{opacity:.82}
+.editing .garland{opacity:.86}
+.archivePage .garland{display:none}
 [data-theme=light] .garland{--wire:#b7a99a;--ice:#7195b4;color:#ce8328}
 #winterToggle[aria-pressed=true]{color:#ffda9d;background-color:#f6bf6114}
 [data-theme=light] #winterToggle[aria-pressed=true]{color:#865511;background-color:#f6bf612b}
@@ -188,15 +191,15 @@ body:not(.archivePage) .awardLink{
 @media(width>760px) and (max-width:1150px){
  .top:has(#winterToggle:not([hidden])) .my span{display:none}
  .top:has(#winterToggle:not([hidden])) .my{width:44px;padding:0}
- .winter .garland{width:clamp(238px,calc(100vw - 720px),330px)}
+ .winter .garland{width:clamp(316px,calc(100vw - 590px),525px)}
 }
 @media(width>760px) and (max-width:900px){
  .top:has(#winterToggle:not([hidden])) .awardLink span{display:none}
  .top:has(#winterToggle:not([hidden])) .awardLink{width:44px;padding:0}
- .winter .garland{width:min(37vw,315px)}
+ .winter .garland{width:min(49vw,430px)}
 }
 @media(max-width:760px){
- .winter .garland{width:min(86vw,362px);top:-5px}
+ .winter .garland{width:min(99vw,500px);top:-7px}
 }
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
  .winter .snow{display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;color:#e3efff}
@@ -1248,61 +1251,160 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  #yearPanel [aria-current=true],.awardModes [aria-pressed=true]{border:2px solid Highlight}
 }
 .awardFeature{
- position:relative;isolation:isolate;overflow:hidden;
- border:1px solid var(--stroke);border-radius:26px;box-shadow:inset 0 1px var(--shine);
- background:linear-gradient(112deg,#1d1914,#100f10 60%,#1d1915)
+ --metal:#ffc671;--star:#ffdc95;--halo:#ffb8483b;--base:#100f10;
+ display:grid;grid-template-columns:55% 45%;align-items:center;position:relative;isolation:isolate;
+ min-height:clamp(246px,23vw,314px);overflow:hidden;
+ border:1px solid var(--stroke);border-radius:28px;box-shadow:inset 0 1px var(--shine);
+ background:radial-gradient(ellipse at 2% -50%,#da913322,transparent 58%),var(--base)
 }
-[data-theme=light] .awardFeature{background:linear-gradient(112deg,#fffaf2,#faf7f0 54%,#f0e5d6)}
-.awardCopy{
- width:54%;padding:28px 0 28px clamp(28px,3.3vw,44px);min-height:256px;
- display:flex;align-items:flex-start;justify-content:center;flex-direction:column
+[data-theme=light] .awardFeature{--metal:#a25c05;--star:#975f0b;--halo:#f2ac482e;--base:#fffaf1}
+.awardRibbons{
+ position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:-1;
+ color:var(--metal);stroke-width:.86;opacity:.74;transform-origin:75% 50%;
+ mask-image:linear-gradient(90deg,transparent 34%,#0001 43%,#000 59%);
+ transition:transform .75s var(--pop-ease),opacity .5s
 }
-.awardKicker svg:last-child{transform:scaleX(-1)}
-.awardKicker{color:var(--gold);gap:7px;font-size:.81rem;font-weight:680;text-transform:uppercase;letter-spacing:.13em}
-.awardCopy h2{margin-top:11px;font-size:clamp(2rem,3.75vw,3rem);font-weight:650;line-height:1.04;letter-spacing:-.046em;text-wrap:balance;padding:0}
-.winnerStats{margin-left:-9px;padding:0 9px;gap:7px;font-size:.96rem;color:var(--grey);font-weight:440;white-space:nowrap}
+.awardRibbons path{transform-origin:75% 50%;animation:ribbonIn 4.5s cubic-bezier(.16,.76,.32,1) backwards}
+.awardRibbons path:last-child{opacity:.55;animation-name:ribbonOut}
+@keyframes ribbonIn{from{transform:translateY(9%) rotate(9deg) scaleY(.65)}}
+@keyframes ribbonOut{from{transform:translateY(-5%) rotate(-12deg) scaleY(1.3)}}
+.awardCopy{grid-area:1/1;padding:32px 0 32px clamp(28px,3.55vw,52px);min-width:0}
+.awardKicker{
+ color:var(--gold);gap:13px;font-size:.86rem;font-weight:690;text-transform:uppercase;letter-spacing:.16em;
+ animation:awardRise .34s var(--pop-ease)
+}
+.awardKicker .winnerCup{margin-left:-2px;filter:drop-shadow(0 3px 8px #f4a7392b)}
+.awardCopy h2{
+ margin:16px 0 30px;padding:0;letter-spacing:-.052em;line-height:1.04;font-size:clamp(2rem,4.35vw,3.75rem);
+ font-weight:650;text-wrap:balance;overflow-wrap:anywhere;animation:awardRise .4s var(--pop-ease) .04s backwards
+}
+.awardActions{display:flex;align-items:center;gap:12px}
+.awardActions button{font-size:.96rem;white-space:nowrap;min-height:50px}
+.winnerAction,.finalists{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 20px}
+/* Stretch just the hit area. Only the inner pill moves, so clicking a cover never loses the target. */
+.awardActions .winnerStats,.awardActions .winnerStats:active{padding:0;background:transparent;transform:none}
 .winnerStats::after{content:"";position:absolute;inset:0}
-.winnerStats:active:not(:disabled){transform:none}
-.winnerStats:focus-visible,.winnerStats:hover{color:var(--fg)}
-.finalists{position:relative;margin-top:12px;padding:0 17px;border:1px solid var(--stroke);background:var(--tint);color:var(--gold);font-size:.9rem}
+.winnerAction{
+ position:relative;min-height:inherit;overflow:hidden;border-radius:inherit;
+ background:linear-gradient(112deg,#ffe7b5,#f2c578 72%,#f9d898);color:#271904;font-weight:620;
+ box-shadow:inset 0 1px #fff9,inset 0 -1px #5b2b0036,0 3px 16px #fcb83715;
+ transition:transform .28s var(--pop-ease),box-shadow .3s;
+ animation:awardRise .36s var(--pop-ease) .09s backwards
+}
+[data-theme=light] .winnerAction{background:linear-gradient(112deg,#ffe5a7,#edbb6a);box-shadow:inset 0 0 0 1px #88571536,0 4px 14px #7f550f14}
+.winnerAction i{width:3.5px;height:3.5px;background:currentColor;opacity:.6;border-radius:50%}
+.winnerAction svg{transition:transform .28s var(--pop-ease)}
+.winnerAction::after,.finalistStack .art:last-child::after{
+ content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 23%,#fff5 49%,#fff1 55%,transparent 71%);
+ transform:translateX(-110%);pointer-events:none;box-shadow:none
+}
+.finalists{
+ position:relative;color:var(--fg);border:1px solid var(--rim);background:var(--soft);
+ box-shadow:inset 0 1px var(--shine);animation:awardRise .38s var(--pop-ease) .13s backwards
+}
+.finalists svg{color:var(--gold)}
+.finalists>span::first-letter{text-transform:uppercase}
 .awardScene{
- position:absolute;z-index:-1;pointer-events:none;right:0;top:0;width:47%;height:100%;
- display:grid;place-items:center;
- background:radial-gradient(ellipse closest-side,#f8c07144,transparent 105%)
+ position:relative;grid-area:1/2;display:grid;place-items:center;align-self:stretch;
+ pointer-events:none;z-index:-1;isolation:isolate
 }
-.awardGlow{
- position:absolute;inset:0 -16% 0 -45%;
- background:radial-gradient(ellipse at 63% 115%,#efa33e40,transparent 58%),
-  radial-gradient(ellipse at 75% -40%,#ffd19238,transparent 65%)
+.awardScene::before,.awardScene::after{content:"";position:absolute;inset:-25% -22%;z-index:-1}
+.awardScene::before{
+ background:radial-gradient(ellipse at 50% 80%,var(--halo),transparent 47%),
+ radial-gradient(ellipse at 52% 43%,var(--halo),transparent 63%);
+ transition:transform .68s var(--pop-ease)
 }
-.awardGlow::before,.awardGlow::after{
- content:"";position:absolute;inset:0;
- background:radial-gradient(1.3px 1.3px at 32% 71%,#ffd28cbb,transparent) 0 0/81px 89px,
-  radial-gradient(1px 1px at 73% 32%,#fff5dcab,transparent) 0 0/121px 63px;
- mask-image:radial-gradient(ellipse at 63% 57%,#000,transparent 75%)
+.awardScene::after{
+ inset:0 -7% 0 -47%;
+ background:radial-gradient(1.5px 1.5px at 32% 71%,var(--star),transparent) 0 0/81px 89px,
+  radial-gradient(1px 1px at 73% 32%,var(--star),transparent) 0 0/121px 63px;
+ mask-image:radial-gradient(ellipse at 63% 57%,#000,transparent 74%)
 }
-.awardGlow::after{transform:rotate(-22deg) scale(1.28);opacity:.68}
-.finalistStack{
- width:min(32%,139px);aspect-ratio:2/3;position:relative;isolation:isolate
+.finalistStack{width:min(31%,162px);aspect-ratio:2/3;position:relative;isolation:isolate}
+.finalistStack::before{
+ content:"";position:absolute;inset:91% -93% -16%;
+ background:radial-gradient(ellipse,#0008,transparent 64%);z-index:-1
 }
 .finalistStack .art{
- position:absolute;inset:0;border-radius:8%;box-shadow:0 9px 24px #0007,0 1px 5px #0007;
- outline:1px solid #fff3;outline-offset:-1px
+ position:absolute;inset:0;border-radius:7%;box-shadow:0 12px 25px #0006,0 3px 6px #0004;
+ outline:1px solid #fff4;outline-offset:-1px;transition:transform .52s var(--pop-ease)
 }
 .finalistStack .art:not(:last-child){
- transform:translate(var(--spread),6%) rotate(var(--angle)) scale(.86);filter:brightness(.81);
- animation:fanOpen .46s var(--pop-ease) backwards
+ transform:translate(calc(var(--side)*74%),5%) rotate(calc(var(--side)*12deg)) scale(.86);
+ animation:fanOpen .62s var(--pop-ease) backwards
 }
-.finalistStack .art:first-child{--spread:-68%;--angle:-12deg}
-.finalistStack .art:nth-child(2){--spread:68%;--angle:12deg}
+.finalistStack .art:first-child{--side:-1}
+.finalistStack .art:nth-child(2){--side:1}
+.finalistStack .art:not(:last-child)::after{background:#10090040;transition:background .34s}
 .finalistStack .art:last-child{
- outline:1px solid #ffe2aa99;box-shadow:0 0 0 3px #ffd17a24,0 8px 24px #000a,0 0 45px #ebaf5e21;
- animation:awardRise .32s var(--pop-ease)
+ outline:1px solid #ffe4b1ce;
+ box-shadow:0 0 0 3px #ffd78a4d,0 12px 38px #0009,0 0 46px #fac06333;
+ animation:awardRise .4s var(--pop-ease)
 }
-.awardCopy{animation:awardFade .26s ease-out}
-@keyframes fanOpen{from{opacity:0;transform:translate(0,10%) rotate(0) scale(.8)}}
-@keyframes awardFade{from{opacity:.15}}
+@keyframes fanOpen{from{opacity:0;transform:translate(0,10%) scale(.78)}}
 @keyframes awardRise{from{opacity:0;translate:0 8px}}
+@keyframes foilSweep{to{transform:translateX(110%)}}
+.winnerStats:focus-visible .winnerAction{box-shadow:0 0 26px #ffc55b45}
+.winnerStats:active .winnerAction{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){
+ .winnerStats:hover .winnerAction{box-shadow:inset 0 1px #fffd,0 5px 26px #ffc55b42}
+ .finalists:hover{border-color:var(--stroke);color:var(--gold)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .awardFeature:hover .awardRibbons{
+  transform:translateY(calc(-3% - var(--aim-y,0)*12%)) rotate(calc(-3deg + var(--aim-x,0)*9deg)) scaleY(1.16);
+  opacity:1
+ }
+ .finalistStack{transition:transform .38s var(--pop-ease)}
+ .awardFeature:hover .finalistStack{
+  transform:perspective(950px) rotateY(calc(var(--aim-x,0)*14deg)) rotateX(calc(var(--aim-y,0)*-10deg))
+ }
+ .awardFeature:hover .awardScene::before{transform:scale(1.18)}
+ .awardFeature:hover .finalistStack .art:not(:last-child){
+  transform:translate(calc(var(--side)*89%),4%) rotate(calc(var(--side)*16deg)) scale(.87)
+ }
+ .awardFeature:hover .finalistStack .art:not(:last-child)::after{background:#10090010}
+ .awardFeature:hover .finalistStack .art:last-child{transform:translateY(-4%) scale(1.045)}
+ .awardFeature:hover .finalistStack .art:last-child::after{animation:foilSweep .81s ease-out .07s}
+ .winnerStats:hover:not(:active) .winnerAction{transform:translateY(-2px)}
+ .winnerStats:hover .winnerAction::after{animation:foilSweep .65s ease-out}
+ .winnerStats:hover .winnerAction svg{transform:translateX(3px)}
+}
+@media(max-width:980px){
+ .awardRibbons{mask-image:linear-gradient(90deg,transparent 43%,#000 64%)}
+ .awardActions{gap:8px}
+ .awardActions button{font-size:.86rem;min-height:46px}
+ .winnerAction,.finalists{gap:7px;padding-inline:14px}
+ .awardCopy{padding-left:24px}
+ .awardCopy h2{margin:12px 0 24px}
+ .awardKicker .winnerCup{width:34px;height:34px}
+}
+@media(min-width:701px) and (max-width:780px){
+ .finalists svg{display:none}
+}
+@media(max-width:700px){
+ .awardFeature{display:flex;flex-direction:column;border-radius:24px}
+ .awardScene{width:100%;padding:24px 0 16px}
+ .awardRibbons{inset:0 -6% auto auto;width:185%;height:clamp(170px,50vw,230px);mask-image:linear-gradient(#000 78%,transparent)}
+ .finalistStack{width:clamp(88px,26vw,122px)}
+ .awardScene::before{inset:-30% -22% -60%;mask-image:linear-gradient(#000 58%,transparent 94%)}
+ .awardScene::after{inset:0}
+ .awardCopy{width:100%;text-align:center;padding:0 14px 21px}
+ .awardKicker,.awardActions{justify-content:center}
+ .awardKicker{font-size:.73rem;gap:9px}
+ .awardKicker .winnerCup{width:27px;height:27px}
+ .awardCopy h2{margin:9px 0 20px;font-size:clamp(1.55rem,6.85vw,2.1rem)}
+}
+@media(max-width:465px){
+ .awardActions button{font-size:clamp(.79rem,3.55vw,.9rem)}
+ .winnerAction,.finalists{padding-inline:12px;gap:6px}
+ .finalists svg,.allNominees{display:none}
+}
+@media(max-width:370px){
+ .awardCopy{padding-inline:10px}
+ .winnerAction,.finalists{padding-inline:8px}
+ .winnerAction svg{display:none}
+}
 
 .archiveBar{margin:28px 0 18px}
 .archiveSearch{
@@ -1383,15 +1485,10 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 @media(max-width:1020px){
  #awardGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
  #awardGrid.categories{grid-template-columns:repeat(2,minmax(0,1fr))}
- .awardCopy{min-height:234px}
 }
 @media(max-width:760px){
  .archiveHead{margin-bottom:18px}
  .archiveHead h1{font-size:clamp(1.06rem,5.55vw,1.75rem)}
- .awardFeature{border-radius:21px}
- .awardCopy{padding:22px 0 22px 20px;min-height:222px}
- .awardCopy h2{font-size:clamp(1.65rem,5vw,2.3rem);margin-top:10px}
- .winnerStats{font-size:.88rem}
  .archiveBar{margin:18px 0 14px;gap:12px}
  .archiveSearch input{font-size:1rem}
  .awardModes{width:316px}
@@ -1403,13 +1500,6 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .archiveHead h1{font-size:clamp(1rem,5.5vw,1.65rem)}
  .yearStep{display:none}
  #yearPanel{transform-origin:87% top}
- .awardScene{width:43%}
- .finalistStack{width:38%}
- .awardCopy{width:57%;padding-left:16px}
- .awardCopy h2{font-size:clamp(1.42rem,5.9vw,1.78rem)}
- .awardKicker{font-size:.7rem;gap:7px}
- .awardKicker svg{width:17px;height:17px}
- .finalists{margin-top:5px;font-size:.82rem;padding-inline:13px}
  .archiveBar{flex-direction:column}
  .archiveSearch,.awardModes{width:100%}
  .awardModes button{flex:1}
@@ -1430,18 +1520,11 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 @media(max-width:410px){
  .archiveHead{gap:6px}
  #awardYear{padding-inline:10px;font-size:.94rem;gap:5px}
- .winnerStats{font-size:.78rem;gap:4px}
- .finalists{gap:5px;padding-inline:10px}
  .awardHonors .awardPeople{padding:0 8px}
  .awardHonors .awardPeople li{gap:7px}
 }
 @media(max-width:359px){
  .archiveHead h1{font-size:1rem}
- .awardCopy{padding-left:12px}
- .awardCopy h2{font-size:1.28rem}
- .winnerStats{font-size:.75rem;gap:3px}
- .winnerStats svg{display:none}
- .awardScene{width:40%}
  .awardModes button{font-size:.83rem;padding-inline:2px;gap:4px}
  #yearPanel button:first-child{padding-inline:9px}
 }

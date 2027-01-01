@@ -785,6 +785,24 @@ test('Карточки TGA объединяют победы по игре и н
  assert.equal(content.split('Победа').length,2)
  `)
 })
+test('Баннер игры года показывает итоги именно этой церемонии и два разных действия',()=>{
+ editorTest(`
+ for(const year of awardYears()){
+   const group=ceremony(year)[0],{winner,nominees}=group
+   const html=awardSpotlight(group)
+   assert.ok(html.includes('id="winnerTitle">'+esc(winner.name)+'</h2>'))
+   assert.ok(html.includes('href="#tierCup"'))
+   assert.ok(html.includes(awardCount(winner.wins,true)))
+   assert.ok(html.includes(awardCount(winner.total)))
+   assert.equal(html.split('class="winnerStats"').length,2)
+   assert.equal(html.split('class="finalists"').length,2)
+   assert.equal(html.split('aria-haspopup="dialog"').length,3)
+   assert.equal(html.split('loading="eager"').length,4)
+   assert.ok(html.includes(awardPoster(winner,true)))
+   assert.ok(nominees.filter(item=>html.includes(awardPoster(item,true))).length>=2)
+ }
+ `)
+})
 test('Обложки архива загружаются по мере просмотра и не требуют полного каталога',()=>{
  editorTest(`
  byId=undefined
@@ -797,8 +815,6 @@ test('Обложки архива загружаются по мере прос�
      assert.ok(src.startsWith('covers/')||['https://shared.akamai.steamstatic.com/','https://upload.wikimedia.org/','https://thumb.wikimedia.org/'].some(origin=>src.startsWith(origin)),src)
    }
  }
- const spotlight=awardSpotlight(ceremony(2023)[0])
- assert.equal(spotlight.split('loading="eager"').length,4)
  assert.ok(!archiveCard({id:'',name:'<img onerror=x>',wins:1},false,0,'').includes('<img onerror'))
  `)
 })
