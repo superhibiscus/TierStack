@@ -74,6 +74,13 @@ const steamPortraits={
  1962663:'co20o8',3606480:'co9xwv'
 }
 const igdbCover=code=>'https://images.igdb.com/igdb/image/upload/t_cover_big/'+code+'.jpg'
+function preferredCover(key,sources){
+ const url=typeof coverUpdates!=='undefined'&&Object.hasOwn(coverUpdates,key)&&coverUpdates[key]
+ const backup=typeof coverFallbacks!=='undefined'&&Object.hasOwn(coverFallbacks,key)&&coverFallbacks[key]
+ if(!url&&!backup)return sources
+ const [first,...rest]=url?[url,...sources]:sources
+ return [...new Set([first,backup,...rest].filter(Boolean))]
+}
 function coverSources(g,source=coverURL(g),portrait=g.portrait){
  const urls=new Set()
  const id=g.coverId||g.id
@@ -94,7 +101,7 @@ function coverSources(g,source=coverURL(g),portrait=g.portrait){
    const original=directCover(g)
    if(original)urls.add(original)
  }
- return [...urls]
+ return preferredCover(id||g.name,[...urls])
 }
 function bannerURL(g){
   const id=g.coverId||g.id

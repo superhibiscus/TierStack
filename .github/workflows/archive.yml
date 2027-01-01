@@ -1,0 +1,66 @@
+name: Refresh awards, ratings and covers
+
+on:
+  schedule:
+    - cron: '37 7 1 * *'
+    - cron: '37 7 2-31 11,12 *'
+    - cron: '37 7 2-7 1 *'
+  workflow_dispatch:
+    inputs:
+      monthly:
+        description: Check IGDB and cover images as well as The Game Awards
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-game-catalog
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt
+      - run: python -B scripts/test_refresh.py
+      - name: Verify the official ceremony and refresh metadata
+        id: update
+        env:
+          MONTHLY: ${{ github.event.schedule == '37 7 1 * *' || inputs.monthly }}
+        run: |
+          flags=()
+          if [[ "$MONTHLY" == "true" ]]; then flags+=(--monthly); fi
+          python -Bu scripts/refresh.py "${flags[@]}" || {
+            status=$?
+            if [[ "$status" != 2 ]]; then exit "$status"; fi
+            echo "partial=true" >> "$GITHUB_OUTPUT"
+          }
+      - run: node --test scripts/*.test.mjs scripts/test.mjs
+      - name: Publish only validated data
+        run: |
+          git add -- public/awards.js public/archive.js
+          if git diff --cached --quiet; then
+            echo "Archive is up to date"
+            exit 0
+          fi
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Обновить награды, популярность и обложки за $(date -u +%F)"
+          git push origin HEAD:main
+      - name: Report any unavailable source
+        if: steps.update.outputs.partial == 'true'
+        run: |
+          echo "::error::At least one source failed validation. Its previous data was retained."
+          exit 1

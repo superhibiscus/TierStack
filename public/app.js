@@ -477,6 +477,12 @@ function renderEditor(){
     </aside>`}
   </div>`
  drawBoard()
+ // Promote just the first visible covers. All other rows retain native lazy loading.
+ for(const img of $$('.shelves .card img').slice(0,6)){
+   if(img.getBoundingClientRect().top>=innerHeight)break
+   img.fetchPriority='high'
+   img.loading='eager'
+ }
  metadataRequest?.abort()
  if(onlineStores){
    metadataRequest=new AbortController()
@@ -638,7 +644,7 @@ window.addEventListener('storage',event=>{
 function posterMarkup(title,[url,...rest],eager,frame){
  const backup=rest.length?` data-fallback="${esc(rest.join(' '))}"`:''
  const framing=frame?` data-frame="${esc(frame)}"`:''
- const image=url?`<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}" src="${esc(url)}"${framing}${backup}>`:''
+ const image=url?`<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}"${eager?' fetchpriority="high"':''} src="${esc(url)}"${framing}${backup}>`:''
  return `<span class="art" aria-hidden="true"><span>${esc(title)}</span>${image}</span>`
 }
 function art(g,full=false){

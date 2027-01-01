@@ -378,6 +378,7 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
  #launch .catchlight{animation:launchGlint var(--run) linear both}
  [data-intro] .intro h1{animation:launchTitle var(--run) var(--ease) both}
  [data-intro] .intro p,[data-intro] .ctas{animation:launchActions var(--run) var(--ease) both}
+ body[data-hold] :is(#launch,#launch *, .intro h1,.intro p,.ctas){animation-play-state:paused}
 }
 @keyframes launchFade{
  0%,68%{opacity:1}98%,100%{opacity:0}

@@ -1,4 +1,4 @@
-// The Game Awards, 2014–2026. Game categories, credited performances and Players' Voice finalists.
+// The Game Awards since 2014. Game categories, credited performances and Players' Voice finalists.
 // Winners: https://thegameawards.com/rewind and https://thegameawards.com/winners/game-of-the-year
 // Nominee lists: https://en.wikipedia.org/wiki/The_Game_Awards_YYYY (one ceremony per year).
 // [title, year for exact store matching, TierStack ID, [[ceremony, wins, other nominations], ...]]
@@ -877,8 +877,17 @@ function gameAwards(g,open=false,selectedYear){
  </details>`
 }
 
+// Verified replacements and new releases. Refreshed by scripts/refresh.py.
+const coverUpdates={
+}
+const coverFallbacks={
+ "1113560": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1113560/header.jpg",
+ "4508340": "https://assets.thegameawards.com/2026/11/a173b7c8-netherness_to_everness.jpg"
+}
+
 // Secondary IGDB posters, matched by release. Entries without an ID use their exact archive title.
 const awardBackups={
+ "4824610": "cocsoe",
  "3768760": "coaoiz",
  "12 Minutes": "co77xc",
  "1904480": "coatin",

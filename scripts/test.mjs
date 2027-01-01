@@ -750,7 +750,7 @@ test('Выбор года TGA показывает все церемонии и 
 test('Архив TGA воспроизводит все номинации из карточек без потерь и повторов',()=>{
  editorTest(`
  const years=awardYears()
- assert.equal(years[0],2026)
+ assert.ok(years[0]>=2026)
  assert.equal(years.at(-1),2014)
  let rows=0
  for(const year of years){
@@ -758,8 +758,8 @@ test('Архив TGA воспроизводит все номинации из �
    assert.equal(groups[0].key,'game')
    assert.equal(new Set(groups.map(g=>g.key)).size,groups.length)
    for(const {key,winner,nominees} of groups){
-     assert.ok(winner?.name&&nominees.length,key+' '+year)
-     for(const entry of [winner,...nominees]){
+     assert.ok((winner?.name||year>2026&&year===years[0]&&nominees.length>=4)&&nominees.length,key+' '+year)
+     for(const entry of participants({winner,nominees})){
        const record=awardRecords.find(([name,,id,s])=>name===entry.name&&id===entry.id&&s.some(v=>v[0]===year))
        const [,wins,other]=record[3].find(v=>v[0]===year)
        const value=entry.person?key+':'+entry.person:key
@@ -794,12 +794,12 @@ test('Карточки TGA объединяют победы по игре и н
  editorTest(`
  for(const y of awardYears()){
    const groups=ceremony(y),games=ceremonyGames(groups),winners=games.filter(g=>g.wins)
-   const names=new Set(groups.flatMap(g=>[g.winner,...g.nominees].map(item=>item.name)))
+   const names=new Set(groups.flatMap(g=>participants(g).map(item=>item.name)))
    assert.equal(games.length,names.size)
    assert.deepEqual(new Set(games.map(g=>g.name)),names)
    assert.ok(games.every((g,i)=>!i||games[i-1].wins>=g.wins))
-   assert.equal(winners.reduce((n,g)=>n+g.wins,0),groups.length)
-   assert.ok(winners.every(g=>groups.some(c=>c.winner.name===g.name)))
+   assert.equal(winners.reduce((n,g)=>n+g.wins,0),groups.filter(c=>c.winner).length)
+   assert.ok(winners.every(g=>groups.some(c=>c.winner?.name===g.name)))
  }
  const y23=ceremony(2023)
  const alan=ceremonyGames(y23,norm('Melanie Liburd'))[0]
@@ -824,11 +824,12 @@ test('Популярные релизы TGA отсортированы по чи
  editorTest(`
  for(const year of awardYears()){
    const groups=ceremony(year),top=archiveGamesForYear(groups,year)
-   assert.equal(top.length,18)
-   assert.equal(new Set(top.map(g=>g.name)).size,18)
-   assert.ok(top.every((g,i)=>g.releaseYear===year&&g.name!==groups[0].winner.name&&
+   const available=ceremonyGames(groups).filter(g=>g.releaseYear===year&&g.name!==groups[0].winner?.name&&igdbVotes[g.name]>0)
+   assert.equal(top.length,year<=2026?18:Math.min(18,available.length))
+   assert.equal(new Set(top.map(g=>g.name)).size,top.length)
+   assert.ok(top.every((g,i)=>g.releaseYear===year&&g.name!==groups[0].winner?.name&&
      igdbVotes[g.name]>0&&(!i||igdbVotes[top[i-1].name]>=igdbVotes[g.name])))
-   const other=ceremonyGames(groups).find(g=>!top.some(t=>t.name===g.name)&&g.name!==groups[0].winner.name)
+   const other=ceremonyGames(groups).find(g=>!top.some(t=>t.name===g.name)&&g.name!==groups[0].winner?.name)
    assert.ok(archiveGamesForYear(groups,year,norm(other.name)).some(g=>g.name===other.name))
    assert.ok(matchingGroups(groups,norm(other.name)).length)
    assert.equal(matchingGroups(groups,'').length,groups.length)
@@ -845,18 +846,19 @@ test('Wolverine и другие вертикальные обложки запо
  for(const id of ['wmarvelswolverine','pUP9000-PPSA03671_00-MARVELSWOLVERINE']){
    const game=entry({id,rank:'10'})
    assert.equal(game.id,id)
-   assert.ok(coverSources(game)[0].endsWith('/cob5mk.jpg'))
-   assert.equal(coverSources(game)[1],'covers/wmarvelswolverine.webp')
+   const urls=coverSources(game)
+   assert.equal(urls[0],coverUpdates.wmarvelswolverine||igdbCover('cob5mk'))
+   assert.ok(urls.includes('covers/wmarvelswolverine.webp'))
  }
  for(const name of Object.keys(archiveSteamPosters)){
    const record=awardRecords.find(r=>r[0]===name)
    const markup=awardPoster({name,id:record[2]})
-   assert.ok(markup.includes('src="https://shared.akamai.steamstatic.com/')&&markup.includes('data-fallback='),name)
+   assert.ok(markup.includes('https://shared.akamai.steamstatic.com/')&&markup.includes('data-fallback='),name)
  }
  for(const [key,code] of Object.entries(awardBackups)){
    const [name,,id]=awardRecords.find(([name,,id])=>(id||name)===key)
    const markup=awardPoster({name,id})
-   assert.ok(markup.split('data-fallback=')[1]?.includes(igdbCover(code)),name)
+   assert.ok(markup.includes(igdbCover(code))&&markup.includes('data-fallback='),name)
  }
  const sources=coverSources(byId.get('2050650'))
  assert.equal(sources[0],'covers/2050650.webp')
@@ -892,6 +894,10 @@ test('Баннер игры года показывает итоги именн�
  for(const year of awardYears()){
    const group=ceremony(year)[0],{winner,nominees}=group
    const html=awardSpotlight(group)
+   if(!winner){
+     assert.ok(year>2026&&html.includes('Номинанты')&&!html.includes('winnerStats'))
+     continue
+   }
    assert.ok(html.includes('id="winnerTitle">'+esc(winner.name)+'</h2>'))
    assert.ok(html.includes('href="#tierCup"'))
    assert.ok(html.includes(awardCount(winner.wins,true)))
@@ -903,6 +909,24 @@ test('Баннер игры года показывает итоги именн�
    assert.ok(html.includes(awardPoster(winner,true)))
    assert.ok(nominees.filter(item=>html.includes(awardPoster(item,true))).length>=2)
  }
+ `)
+})
+test('До объявления итогов доступны все номинанты и ни одна игра не названа победителем',()=>{
+ editorTest(`
+ const groups=ceremony(2026)
+ for(const group of groups){
+   group.nominees.unshift(group.winner)
+   delete group.winner
+ }
+ const group=groups[0],html=awardSpotlight(group)
+ assert.ok(html.includes('Номинанты')&&!html.includes('winnerStats'))
+ assert.equal(html.split('loading="eager"').length,4)
+ assert.ok(!archiveCard(group,true,0,'').includes('Победитель'))
+ assert.ok(participantList(group).includes('Победитель ещё не объявлен'))
+ assert.equal(participantList(group).split('<li').length-1,group.nominees.length)
+ assert.ok(matchingGroups(groups,norm(group.nominees[0].name)).includes(group))
+ assert.equal(archiveGamesForYear(groups,2026).length,18)
+ assert.ok(gameHonors(group.nominees[0],groups).every(h=>!h.won))
  `)
 })
 test('Обложки архива загружаются по мере просмотра и не требуют полного каталога',()=>{
@@ -1342,9 +1366,13 @@ test('Заставка сокращается при повторном вход
  function openPage(hash='',reduce=false){
    const window=new EventTarget(),mark=new EventTarget(),body={dataset:{}}
    mark.remove=()=>{mark.removed=true}
-   const document={body,getElementById:()=>mark}
-   runInNewContext(script,{window,document,localStorage,location:{hash},matchMedia:()=>({matches:reduce})})
-   return {window,mark,body}
+   const timers=new Map()
+   const document=Object.assign(new EventTarget(),{body,getElementById:()=>mark,querySelectorAll:()=>[],
+     fonts:{load:()=>Promise.resolve([])}})
+   runInNewContext(script,{window,document,localStorage,location:{hash},matchMedia:()=>({matches:reduce}),
+     getComputedStyle:()=>({animationDuration:'1.45s'}),
+     setTimeout(fn,ms){timers.set(ms,fn);return ms},clearTimeout:ms=>timers.delete(ms)})
+   return {window,mark,body,timers,document}
  }
  assert.ok(openPage('#/s1.example').mark.removed)
  assert.ok(openPage('',true).mark.removed)
@@ -1360,6 +1388,13 @@ test('Заставка сокращается при повторном вход
  again.mark.dispatchEvent(Object.assign(new Event('animationend'),{animationName:'launchFade'}))
  assert.ok(again.mark.removed)
  assert.equal(again.body.dataset.intro,undefined)
+ assert.equal(again.timers.size,0)
+ const slow=openPage()
+ slow.timers.get(870)()
+ assert.equal(slow.body.dataset.hold,'')
+ slow.timers.get(550)()
+ assert.equal(slow.body.dataset.hold,undefined)
+ assert.equal(slow.timers.size,0)
 })
 test('Создание сразу открывает выбор шкалы, инструкция вызывается отдельно',()=>{
  editorTest(`
@@ -1427,7 +1462,7 @@ test('Хеши CSP совпадают со встроенными скрипта
  assert.equal(securePage(html),html,'После правки inline-скриптов запусти node scripts/csp.mjs')
  const policy=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]
  const scripts=policy.match(/script-src ([^;]+)/)[1]
- assert.match(scripts,/^'self'( 'sha256-[a-zA-Z0-9+/]+='){3}$/)
+ assert.match(scripts,/^'self'( 'sha256-[a-zA-Z0-9+/]+='){4}$/)
  assert.match(policy,/default-src 'none'/)
  assert.match(policy,/connect-src 'self' https:\/\/displaycatalog\.mp\.microsoft\.com https:\/\/store\.playstation\.com$/)
  assert.doesNotMatch(policy,/unsafe-eval|\*/)

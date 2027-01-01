@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-vtxkzHB1Clpkwjdrp7X2dbVvKZxir2ZVywfrQqvJniM=' 'sha256-iG9hzYXf/ZYpFO/09jkARy/VztC8WiiXYCcMFZIY9Rs=' 'sha256-ETr6GN0bILKSj1MyQA387LjMboUofhfI0MfMvNSbKsk='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' https://shared.akamai.steamstatic.com https://store-images.s-microsoft.com https://store.playstation.com https://image.api.playstation.com https://upload.wikimedia.org https://thumb.wikimedia.org https://images.igdb.com https://img.itch.zone https://assets.thegameawards.com; connect-src 'self' https://displaycatalog.mp.microsoft.com https://store.playstation.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-vtxkzHB1Clpkwjdrp7X2dbVvKZxir2ZVywfrQqvJniM=' 'sha256-agj9M2oQ4GIku48IGvE87wBryl73MFlD9pUS0ZsuVO0=' 'sha256-iG9hzYXf/ZYpFO/09jkARy/VztC8WiiXYCcMFZIY9Rs=' 'sha256-qlpqHY7svxYr6J7VabbHVWjaHrTiLS9ARJ1+zc+qEEM='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' https://shared.akamai.steamstatic.com https://store-images.s-microsoft.com https://store.playstation.com https://image.api.playstation.com https://upload.wikimedia.org https://thumb.wikimedia.org https://images.igdb.com https://img.itch.zone https://assets.thegameawards.com; connect-src 'self' https://displaycatalog.mp.microsoft.com https://store.playstation.com">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#030304">
@@ -10,6 +10,24 @@
   <title>TierStack — игровые тир-листы</title>
   <script>try {document.documentElement.dataset.theme = localStorage.getItem('ts:theme') || 'dark'} catch {}</script>
   <link rel="icon" href="favicon.svg">
+  <link rel="preload" href="fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Start the current route's requests before the deferred app scripts run.
+    if(location.protocol!=='file:'){
+      const archive=/^#\/awards(?:\/\d{4})?$/.test(location.hash)
+      const boardLinkRoute=/^#\/(?:[\w-]{14}$|s[12]\.)/.test(location.hash)
+      const files=archive?['catalog.js','awards.js','archive.js']:
+        boardLinkRoute?['catalog.js','steam.js','links.js','awards.js']:['pad.webp']
+      for(const href of files){
+        const link=document.createElement('link')
+        link.rel='preload'
+        link.as=href.endsWith('.js')?'script':'image'
+        link.href=href
+        document.head.append(link)
+      }
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
   <script>
     // Keep the first intent if the page paints before the controls are wired.
@@ -153,7 +171,14 @@
         if(!repeat)localStorage.setItem('ts:intro','1')
       }catch{}
       const events=['pointerdown','click','keydown','focusin','wheel','hashchange','pagehide']
+      let checkpoint,resume
+      function release(){
+        clearTimeout(checkpoint)
+        clearTimeout(resume)
+        delete document.body.dataset.hold
+      }
       function dismiss(){
+        release()
         delete document.body.dataset.intro
         mark.remove()
         for(const name of events)window.removeEventListener(name,dismiss,true)
@@ -163,6 +188,21 @@
         mark.addEventListener(name,event=>{if(event.animationName==='launchFade')dismiss()})
       }
       document.body.dataset.intro=repeat?'quick':'full'
+      // Hold the assembled mark briefly on slow connections. Never wait for the full catalog.
+      const duration=parseFloat(getComputedStyle(mark).animationDuration)*1000
+      checkpoint=setTimeout(()=>{
+        document.body.dataset.hold=''
+        resume=setTimeout(release,550)
+      },duration*.6)
+      document.addEventListener('DOMContentLoaded',async()=>{
+        try{
+          await Promise.allSettled([
+            document.fonts.load('700 1em Unbounded','Твои игры'),
+            document.fonts.load('500 1em Onest','Создать'),
+            ...[...document.querySelectorAll('.brand img,.controller img')].map(img=>img.decode())
+          ])
+        }finally{release()}
+      },{once:true})
     })()
   </script>
   <button class="skip" data-action="skip">Перейти к содержимому</button>
@@ -245,7 +285,7 @@
     <div class="snow" aria-hidden="true"></div>
     <section class="intro">
       <div class="heroArt" aria-hidden="true">
-        <div class="controller"><img src="pad.webp" width="860" height="573" fetchpriority="high" alt=""></div>
+        <div class="controller"><img src="pad.webp" width="860" height="573" loading="lazy" decoding="async" fetchpriority="high" alt=""></div>
         <span class="sample rankSample">S</span><span class="sample pointsSample">10</span>
       </div>
       <h1>Твои игры.<br><span>Твой тир-лист.</span></h1>

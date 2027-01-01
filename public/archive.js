@@ -30,16 +30,19 @@ function awardMatch(item,q){
  return [item.name,decimalTitle(item.name),item.person,game?.name,...(game?.alias||'').split(',')].some(s=>norm(s).includes(q))
 }
 function matchingGroups(groups,q){
- return groups.filter(g=>norm(g.label).includes(q)||awardMatch(g.winner,q)||g.nominees.some(n=>awardMatch(n,q)))
+ return groups.filter(g=>norm(g.label).includes(q)||participants(g).some(n=>awardMatch(n,q)))
+}
+function participants(group){
+ return group.winner?[group.winner,...group.nominees]:group.nominees
 }
 
 // One card per title. Nominees without wins follow the winners.
 function ceremonyGames(groups,q=''){
  const games=new Map()
  for(const group of groups){
-   for(const entry of [group.winner,...group.nominees]){
+   for(const entry of participants(group)){
      const won=entry===group.winner
-     if(q&&!awardMatch(entry,q)&&!(won&&norm(group.label).includes(q)))continue
+     if(q&&!awardMatch(entry,q)&&!((won||!group.winner)&&norm(group.label).includes(q)))continue
      if(!games.has(entry.name))games.set(entry.name,entry)
    }
  }
@@ -49,7 +52,7 @@ function ceremonyGames(groups,q=''){
 function archiveGamesForYear(groups,year,q=''){
  const games=ceremonyGames(groups,q)
  if(q)return games
- return games.filter(g=>g.releaseYear===year&&g.name!==groups[0].winner.name&&igdbVotes[g.name]>0)
+ return games.filter(g=>g.releaseYear===year&&g.name!==groups[0].winner?.name&&igdbVotes[g.name]>0)
    .sort((a,b)=>igdbVotes[b.name]-igdbVotes[a.name]||b.total-a.total||b.wins-a.wins)
    .slice(0,18)
 }
@@ -61,7 +64,7 @@ function awardPoster(item,eager=false){
  if(poster)sources.unshift(steamArt(poster[0],poster[1]||'library_600x900.jpg'))
  const alternate=archiveOriginals[item.name]
  if(alternate)sources.unshift(alternate)
- return posterMarkup(item.name,sources,eager,archiveFrames[item.name])
+ return posterMarkup(item.name,offlineFile?sources:preferredCover(item.id||item.name,sources),eager,archiveFrames[item.name])
 }
 // Each band narrows towards the trough. Three periods cover the whole viewBox
 // while the browser moves the path by exactly one period, with no reset seam.
@@ -109,9 +112,9 @@ function awardRibbons(){
  </svg>`
 }
 function finalistStack({winner,nominees}){
- const peers=nominees.filter(n=>n.id).sort((a,b)=>Number(!!archiveGame(b.id))-Number(!!archiveGame(a.id)))
+ const peers=[...nominees].sort((a,b)=>Number(!!archiveGame(b.id))-Number(!!archiveGame(a.id))||Number(!!b.id)-Number(!!a.id))
  return `<div class="finalistStack">
-   ${peers.slice(0,2).map(n=>awardPoster(n,true)).join('')}${awardPoster(winner,true)}
+   ${[peers[0],peers[1],winner||peers[2]].map(n=>awardPoster(n,true)).join('')}
  </div>`
 }
 function nomineeName(item){
@@ -119,6 +122,17 @@ function nomineeName(item){
 }
 function awardSpotlight(group){
  const {winner}=group
+ if(!winner)return `<section class="awardFeature" aria-labelledby="winnerTitle">
+   ${awardRibbons()}
+   <div class="awardScene" aria-hidden="true">${finalistStack(group)}</div>
+   <div class="awardCopy">
+     <div class="awardKicker">${icon('cup',40)}Игра года</div>
+     <h2 id="winnerTitle">Номинанты</h2>
+     <div class="awardActions"><button class="finalists" aria-haspopup="dialog">
+       ${icon('stack',19)}<span>Смотреть всех</span>
+     </button></div>
+   </div>
+ </section>`
  const wins=awardCount(winner.wins,true),total=awardCount(winner.total)
  return `<section class="awardFeature" aria-labelledby="winnerTitle">
    ${awardRibbons()}
@@ -181,9 +195,10 @@ function participantList(group,q='',selected){
      <div>${won?`<b>${icon('trophy',16)}Победитель</b>`:''}<span>${nomineeName(item)}</span></div>
    </li>`
  }
+ const title=group.winner?'Остальные номинанты':'Победитель ещё не объявлен'
  return `<div class="awardPeople">
-   <ul class="winningEntry">${row(group.winner)}</ul>
-   ${selected?'<h4>Остальные номинанты</h4>':'<h3>Остальные номинанты</h3>'}
+   ${group.winner?`<ul class="winningEntry">${row(group.winner)}</ul>`:''}
+   ${selected?`<h4>${title}</h4>`:`<h3>${title}</h3>`}
    <ul class="otherEntries">${group.nominees.map(row).join('')}</ul>
  </div>`
 }
@@ -208,7 +223,7 @@ function showCategory(group,year,q){
 function gameHonors(game,groups){
  const honors=[]
  for(const group of groups){
-   for(const entry of [group.winner,...group.nominees]){
+   for(const entry of participants(group)){
      if(entry.name===game.name)honors.push({entry,group,won:entry===group.winner})
    }
  }
@@ -254,18 +269,19 @@ function showWinner(game,groups,year){
  },true)
 }
 function archiveCard(item,byCategory,index,q){
- const game=byCategory?item.winner:item
+ const pending=byCategory&&!item.winner
+ const game=byCategory?item.winner||item.nominees[0]:item
  const label=byCategory?item.label:game.name
  const result=game.wins?awardCount(game.wins,true):awardCount(game.total)
- const subtitle=byCategory?nomineeName(game):result
+ const subtitle=pending?'Номинанты · '+item.nominees.length:byCategory?nomineeName(game):result
  const match=byCategory&&q&&item.nominees.find(n=>awardMatch(n,q))
  return `<button class="awardCard" data-index="${index}" style="--order:${index%6}" aria-haspopup="dialog">
    ${awardPoster(game)}
    <span class="awardInfo">
      <strong>${esc(label)}</strong>
      <span class="awardResult${!byCategory&&!game.wins?' nominated':''}">
-       ${icon(byCategory||game.wins?'trophy':'stack',16)}
-       <span>${byCategory?'<span class="sr">Победитель — </span>':''}${subtitle}</span>
+       ${icon(!pending&&(byCategory||game.wins)?'trophy':'stack',16)}
+       <span>${byCategory&&!pending?'<span class="sr">Победитель — </span>':''}${subtitle}</span>
      </span>
      ${match?`<small>В номинации — ${esc(match.person||match.name)}</small>`:''}
    </span>
@@ -366,20 +382,21 @@ function renderArchive(requested){
  const input=$('#awardSearch'),grid=$('#awardGrid'),more=$('#moreAwards')
  const games=$('#showGames'),categories=$('#showCategories')
  const method=$('#awardMethod')
- method.textContent='Релизы '+year+' года по числу оценок игроков на IGDB'
+ const popular=archiveGamesForYear(groups,year)
+ method.textContent=popular.length?'Релизы '+year+' года по числу оценок игроков на IGDB':'Все участники церемонии '+year+' года'
  $('#ceremony').innerHTML=awardSpotlight(hero)
  followWinner($('.awardFeature'))
- $('.winnerStats').onclick=()=>showWinner(hero.winner,groups,year)
+ if(hero.winner)$('.winnerStats').onclick=()=>showWinner(hero.winner,groups,year)
  $('.finalists').onclick=()=>showCategory(hero,year)
  function filter(byCategory=categories.getAttribute('aria-pressed')==='true'){
    const q=norm(input.value)
    const height=leaveAwardGrid(grid,byCategory)
    games.setAttribute('aria-pressed',String(!byCategory))
    categories.setAttribute('aria-pressed',String(byCategory))
-   games.innerHTML=q?icon('controller',19)+'По играм':icon('flame',19)+'Популярные'
+   games.innerHTML=q||!popular.length?icon('controller',19)+'По играм':icon('flame',19)+'Популярные'
    input.placeholder=byCategory?'Игра, актёр или категория':'Поиск по всем номинантам'
    method.hidden=byCategory||!!q
-   const items=byCategory?matchingGroups(groups,q):archiveGamesForYear(groups,year,q)
+   const items=byCategory?matchingGroups(groups,q):q||!popular.length?ceremonyGames(groups,q):popular
    grid.classList.toggle('categories',byCategory)
    grid.classList.toggle('searching',!!q)
    grid.classList.toggle('switched',!!height)
@@ -875,7 +892,7 @@ const archiveCovers={
  "Elden Ring: Shadow of the Erdtree": "https://upload.wikimedia.org/wikipedia/en/d/de/Elden-Ring-Shadow-of-the-Erdtree-cover-art.jpg",
  "Endling: Extinction is Forever": "https://thumb.wikimedia.org/wikipedia/en/thumb/b/b1/Endling_cover_art.jpg/250px-Endling_cover_art.jpg",
  "Esoteric Ebb": "https://upload.wikimedia.org/wikipedia/en/d/d0/Esoteric_Ebb_artwork.jpg",
- "Eve: Valkyrie": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/EVE_Valkyrie_logo.png/250px-EVE_Valkyrie_logo.png",
+ "Eve: Valkyrie": "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1htn.jpg",
  "Ever Oasis": "https://thumb.wikimedia.org/wikipedia/en/thumb/c/c9/Ever_Oasis_NA_and_PAL_Cover_Artwork.png/250px-Ever_Oasis_NA_and_PAL_Cover_Artwork.png",
  "Evil Genius 2: World Domination": "https://thumb.wikimedia.org/wikipedia/en/thumb/b/bf/Evil_Genius_2_cover_art.jpg/250px-Evil_Genius_2_cover_art.jpg",
  "Evolve": "https://thumb.wikimedia.org/wikipedia/en/thumb/1/11/Evolve_Box_Art.png/250px-Evolve_Box_Art.png",
@@ -1036,7 +1053,7 @@ const archiveCovers={
  "Orwell": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Orwell_video_game_header_B_capsule.png/250px-Orwell_video_game_header_B_capsule.png",
  "Overwatch": "https://upload.wikimedia.org/wikipedia/en/5/51/Overwatch_cover_art.jpg",
  "Overwatch 2": "https://thumb.wikimedia.org/wikipedia/en/thumb/8/89/Overwatch_2_Steam_artwork.jpg/250px-Overwatch_2_Steam_artwork.jpg",
- "Oxenfree": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Oxenfree.svg/250px-Oxenfree.svg.png",
+ "Oxenfree": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/388880/library_600x900.jpg",
  "Pac-Man 256": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/PAC-MAN_256_key_art.png/250px-PAC-MAN_256_key_art.png",
  "Paper Mario: The Origami King": "https://thumb.wikimedia.org/wikipedia/en/thumb/5/59/Paper_Mario_The_Origami_King.jpg/250px-Paper_Mario_The_Origami_King.jpg",
  "Peak": "https://thumb.wikimedia.org/wikipedia/en/thumb/0/0f/PEAK_cover_image.jpg/250px-PEAK_cover_image.jpg",
@@ -1116,7 +1133,7 @@ const archiveCovers={
  "Super Mario Run": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Super_Mario_Run_logo.svg/250px-Super_Mario_Run_logo.svg.png",
  "Super Smash Bros. for Nintendo 3DS": "https://thumb.wikimedia.org/wikipedia/en/thumb/c/c1/Super_Smash_Bros._for_Nintendo_3DS_and_Wii_U.png/250px-Super_Smash_Bros._for_Nintendo_3DS_and_Wii_U.png",
  "Super Smash Bros. for Wii U": "https://thumb.wikimedia.org/wikipedia/en/thumb/c/c1/Super_Smash_Bros._for_Nintendo_3DS_and_Wii_U.png/250px-Super_Smash_Bros._for_Nintendo_3DS_and_Wii_U.png",
- "Superhot VR": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Superhot_logo.svg/250px-Superhot_logo.svg.png",
+ "Superhot VR": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/617830/library_600x900.jpg",
  "Synapse": "https://thumb.wikimedia.org/wikipedia/en/thumb/1/16/Synpase_cover_art.jpeg/250px-Synpase_cover_art.jpeg",
  "Tales of Kenzera: Zau": "https://thumb.wikimedia.org/wikipedia/en/thumb/f/fc/Tales_of_Kenzera_Zau_cover_art.jpg/250px-Tales_of_Kenzera_Zau_cover_art.jpg",
  "Tchia": "https://thumb.wikimedia.org/wikipedia/en/thumb/2/28/Tchia_cover_art.jpg/250px-Tchia_cover_art.jpg",
@@ -1177,7 +1194,7 @@ const archiveCovers={
  "Yoshi's Crafted World": "https://thumb.wikimedia.org/wikipedia/en/thumb/3/38/Yoshi%27s_Crafted_World.jpg/250px-Yoshi%27s_Crafted_World.jpg"
 }
 
-// IGDB public game pages, 2027-01-01. AggregateRating.ratingCount, not ratingValue.
+// IGDB public game pages. AggregateRating.ratingCount, not ratingValue.
 // Only positively matched releases with ratings are included. Missing data never
 // removes a title from category lists, search or the Game of the Year banner.
 const igdbVotes={
@@ -1832,7 +1849,7 @@ const igdbVotes={
  "UFO 50": 28,
  "Ultra Street Fighter IV": 114,
  "Umamusume: Pretty Derby": 37,
- "Uncharted 4: A Thief's End": 2710,
+ "Uncharted 4: A Thief's End": 2711,
  "Uncharted: The Lost Legacy": 548,
  "Under Night In-Birth Exe:Late[cl-r]": 7,
  "Undertale": 1921,
@@ -1858,7 +1875,7 @@ const igdbVotes={
  "What Remains of Edith Finch": 1007,
  "What the Golf?": 44,
  "Wolfenstein II: The New Colossus": 646,
- "Wolfenstein: The New Order": 1342,
+ "Wolfenstein: The New Order": 1343,
  "World of Warcraft: Legion": 148,
  "Wuthering Waves": 306,
  "XCOM 2": 426,
