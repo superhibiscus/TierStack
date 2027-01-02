@@ -34,6 +34,10 @@ jobs:
           python-version: '3.12'
       - run: 'python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements.txt'
       - run: python -B scripts/test_refresh.py
+      - name: Check IGDB availability on manual ceremony runs
+        if: github.event_name == 'workflow_dispatch' && !inputs.monthly
+        working-directory: scripts
+        run: python -B -c 'from metadata import check_igdb; check_igdb()'
       - name: Verify the official ceremony and refresh metadata
         id: update
         env:

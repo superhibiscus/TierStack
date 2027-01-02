@@ -106,6 +106,26 @@ def parse_igdb(doc, title, year):
         return int(date[1]), count, code[1] if code else ""
 
 
+def check_igdb():
+    # Avoid hundreds of requests when the source is unavailable from a runner.
+    for path in ("cyberpunk-2077", "hades"):
+        try:
+            doc = page(IGDB + path)
+            for raw in doc.xpath('//script[@type="application/ld+json"]/text()'):
+                data = json.loads(raw)
+                if isinstance(data, dict) and data.get("@type") == "VideoGame" and data.get("aggregateRating"):
+                    print("IGDB: public rating data available")
+                    return True
+            print("IGDB: no VideoGame rating in the page metadata")
+        except HTTPError as exc:
+            print(f"IGDB: HTTP {exc.code}")
+            if exc.code in (401, 403, 429):
+                break
+        except (OSError, ValueError, TypeError) as exc:
+            print("IGDB: " + type(exc).__name__)
+    return False
+
+
 def rating(entry):
     name, year = entry[:2]
     path, title, expected = ALIASES.get(name, (slug(name), name, year))

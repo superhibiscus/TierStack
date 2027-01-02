@@ -7,7 +7,7 @@ import json
 import re
 import subprocess
 
-from metadata import awards, identity, ratings, require, trusted
+from metadata import awards, check_igdb, identity, ratings, require, trusted
 from posters import audit, check, igdb_url
 
 ROMAN = {n: str(i) for i, n in enumerate("I II III IV V VI VII VIII IX X".split(), 1) if i > 1}
@@ -133,22 +133,26 @@ def publish(data, before):
         require(reread[field] == data[field], "Failed round-trip: " + field)
 
 
-def refresh(monthly):
+def refresh(monthly, ratings_only=False):
     before = inventory()
     data = deepcopy(before)
     failures = []
-    try:
-        year, entries = awards()
-        affected = import_year(data, year, entries)
-        wins = sum(w for _, _, w, _ in entries)
-        print(f"TGA {year}: {len(entries)} nominations, {wins} winners, {len(affected)} changed titles")
-    except Exception as exc:
-        data = deepcopy(before)
-        affected, entries = set(), []
-        failures.append("TGA: " + str(exc))
+    affected, entries = set(), []
+    if not ratings_only:
+        try:
+            year, entries = awards()
+            affected = import_year(data, year, entries)
+            wins = sum(w for _, _, w, _ in entries)
+            print(f"TGA {year}: {len(entries)} nominations, {wins} winners, {len(affected)} changed titles")
+        except Exception as exc:
+            data = deepcopy(before)
+            affected, entries = set(), []
+            failures.append("TGA: " + str(exc))
 
     # Independent requests on different hosts. Do not fetch the whole archive every day.
-    targets = [r for r in data["records"] if monthly or r[0] in affected]
+    targets = [r for r in data["records"] if monthly or ratings_only or r[0] in affected]
+    if targets and not check_igdb():
+        targets = []
     with ThreadPoolExecutor(1) as pool:
         report = pool.submit(ratings, targets)
         if monthly:
@@ -159,9 +163,9 @@ def refresh(monthly):
                 data["fallbacks"] = before["fallbacks"].copy()
                 failures.append("Covers: " + str(exc))
         info = report.result()
-    if monthly:
+    if monthly or ratings_only:
         missing = [n for n in before["votes"] if n not in info or not info[n][1]]
-        print(f"IGDB: {len(info)}/{len(targets)} matched, {len(missing)} previous counts retained")
+        print(f"IGDB: {len(info)}/{len(data['records'])} matched, {len(missing)} previous counts retained")
         if len(missing) > len(before["votes"]) * 0.1:
             failures.append("IGDB: too many missing ratings")
             info = {n: v for n, v in info.items() if n not in before["votes"]}
@@ -183,7 +187,9 @@ def refresh(monthly):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--monthly", action="store_true", help="Also check previous ratings and cover images")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--monthly", action="store_true", help="Also check previous ratings and cover images")
+    mode.add_argument("--ratings-only", action="store_true", help="Refresh all IGDB counts independently")
     args = parser.parse_args()
-    if not refresh(args.monthly):
+    if not refresh(args.monthly, args.ratings_only):
         raise SystemExit(2)  # Workflow still tests and publishes independently verified sources.
