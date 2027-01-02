@@ -1,5 +1,4 @@
 """Refresh the static archive from the repository root. No user or browser data."""
-from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 import argparse
@@ -64,6 +63,28 @@ def import_year(data, year, entries):
     return affected
 
 
+def store_releases(names):
+    """Look up only new nominees in the same store index that powers search."""
+    result = {}
+    if not names:
+        return result
+    for path in Path("public/games").glob("??.json"):
+        for row in json.loads(path.read_text()):
+            if len(row) < 3 or not row[2]:
+                continue
+            name = key(row[1])
+            if name not in names or not re.fullmatch(r"(?:\d{2}\.\d{2}\.)?\d{4}", row[2]):
+                continue
+            year = int(row[2][-4:])
+            sources = result.setdefault(name, {}).setdefault(year, [])
+            if re.fullmatch(r"\d{1,10}", row[0]):
+                art = row[4] if len(row) >= 5 and row[4] else "library_600x900.jpg"
+                if re.fullmatch(r"(?:[\da-f]{40}/)?[\w-]+\.(?:png|webp|jpg)", art):
+                    sources.append("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/"
+                                   + row[0] + "/" + art)
+    return result
+
+
 def update_games(data, affected, entries, metadata, probe=check):
     """Only attach a store ID for a unique matching release. Otherwise keep a title-only nominee."""
     posters = {key(n): url for n, _, _, url in entries if url}
@@ -72,22 +93,37 @@ def update_games(data, affected, entries, metadata, probe=check):
         games.setdefault(key(g["name"]), []).append(g)
     ids = {r[2] for r in data["records"] if r[2]}
     previous = {p["name"] for p in data["posters"]}
+    releases = store_releases({key(n) for n in affected - previous})
     for record in data["records"]:
         name, year, _, history = record
         info = metadata.get(name)
-        if not year and info and history[0][0] > 2026 and history[0][0] - 1 <= info[0] <= history[0][0] + 4:
-            record[1] = year = info[0]
+        recent = history[0][0]
+        added = name in affected and name not in previous
+        if not year and recent > 2026:
+            years = set(releases.get(key(name), {}))
+            years.update(g["year"] for g in games.get(key(name), []) if g["year"])
+            candidate = info[0] if info else next(iter(years)) if len(years) == 1 else 0
+            if recent - 1 <= candidate <= recent + 4:
+                record[1] = year = candidate
         if info and info[1] and any(s[0] == year for s in history):
             data["votes"][name] = info[1]
-        if name not in affected or name in previous:
+        if not added and (record[2] or history[-1][0] <= 2026):
             continue
         matches = [g for g in games.get(key(name), []) if g["year"] == year and year]
         if len(matches) == 1 and matches[0]["id"] not in ids:
             record[2] = matches[0]["id"]
             ids.add(record[2])
+            if name in data["updates"]:
+                data["fallbacks"][record[2]] = data["updates"].pop(name)
+                data["fallbacks"].pop(name, None)
             continue
-        # Prefer reviewed IGDB metadata. TGA art also covers newly announced exclusives.
+        if not added:
+            continue
+        # Prefer a matching portrait. TGA art also covers newly announced exclusives.
         candidates = [igdb_url(info[2])] if info and info[2] and year == info[0] else []
+        steam = releases.get(key(name), {}).get(year, [])
+        if len(steam) == 1:
+            candidates.extend(steam)
         if key(name) in posters:
             candidates.append(posters[key(name)])
         valid = [(probe(url), url) for url in candidates]
@@ -133,52 +169,39 @@ def publish(data, before):
         require(reread[field] == data[field], "Failed round-trip: " + field)
 
 
+def update_ratings(data):
+    require(check_igdb(), "IGDB unavailable, retaining all prior counts")
+    info = ratings(data["records"])
+    missing = [n for n in data["votes"] if n not in info or not info[n][1]]
+    print(f"IGDB: {len(info)}/{len(data['records'])} matched, {len(missing)} previous counts retained")
+    require(len(missing) <= len(data["votes"]) * 0.1, "IGDB: too many missing ratings")
+    update_games(data, set(), [], info)
+
+
+def update_awards(data):
+    year, entries = awards()
+    affected = import_year(data, year, entries)
+    wins = sum(w for _, _, w, _ in entries)
+    print(f"TGA {year}: {len(entries)} nominations, {wins} winners, {len(affected)} titles checked for changes")
+    if affected:
+        update_games(data, affected, entries, {})
+
+
 def refresh(monthly, ratings_only=False):
     before = inventory()
-    data = deepcopy(before)
+    data = before
     failures = []
-    affected, entries = set(), []
-    if not ratings_only:
+    sources = {"IGDB": update_ratings} if ratings_only else {"TGA": update_awards}
+    if monthly:
+        sources["Covers"] = audit
+    for source, update in sources.items():
+        # A failed source cannot publish a partially modified snapshot or roll back the others.
+        draft = deepcopy(data)
         try:
-            year, entries = awards()
-            affected = import_year(data, year, entries)
-            wins = sum(w for _, _, w, _ in entries)
-            print(f"TGA {year}: {len(entries)} nominations, {wins} winners, {len(affected)} changed titles")
+            update(draft)
+            data = draft
         except Exception as exc:
-            data = deepcopy(before)
-            affected, entries = set(), []
-            failures.append("TGA: " + str(exc))
-
-    # Independent requests on different hosts. Do not fetch the whole archive every day.
-    targets = [r for r in data["records"] if monthly or ratings_only or r[0] in affected]
-    if targets and not check_igdb():
-        targets = []
-    with ThreadPoolExecutor(1) as pool:
-        report = pool.submit(ratings, targets)
-        if monthly:
-            try:
-                audit(data, report)
-            except Exception as exc:
-                data["updates"] = before["updates"].copy()
-                data["fallbacks"] = before["fallbacks"].copy()
-                failures.append("Covers: " + str(exc))
-        info = report.result()
-    if monthly or ratings_only:
-        missing = [n for n in before["votes"] if n not in info or not info[n][1]]
-        print(f"IGDB: {len(info)}/{len(data['records'])} matched, {len(missing)} previous counts retained")
-        if len(missing) > len(before["votes"]) * 0.1:
-            failures.append("IGDB: too many missing ratings")
-            info = {n: v for n, v in info.items() if n not in before["votes"]}
-    fallback_snapshot = data["fallbacks"].copy()
-    try:
-        update_games(data, affected, entries, info)
-    except ValueError as exc:
-        failures.append("New nominees: " + str(exc))
-        data["records"] = before["records"]
-        data["fallbacks"] = fallback_snapshot
-        data["updates"] = {k: v for k, v in data["updates"].items()
-                           if k in before["updates"] or k not in affected}
-        data["votes"] = {k: v for k, v in data["votes"].items() if k in before["votes"]}
+            failures.append(source + ": " + str(exc))
     publish(data, before)
     for problem in failures:
         print("::warning::" + problem.replace("\n", " ")[:200])
@@ -188,7 +211,7 @@ def refresh(monthly, ratings_only=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--monthly", action="store_true", help="Also check previous ratings and cover images")
+    mode.add_argument("--monthly", action="store_true", help="Also check cover images and backups")
     mode.add_argument("--ratings-only", action="store_true", help="Refresh all IGDB counts independently")
     args = parser.parse_args()
     if not refresh(args.monthly, args.ratings_only):

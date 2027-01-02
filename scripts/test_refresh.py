@@ -27,10 +27,30 @@ def entries(finished=False):
 
 
 class RefreshTests(unittest.TestCase):
+    def test_bulk_rating_loss_keeps_previous_snapshot(self):
+        data = fixture()
+        with patch.object(refresh, "check_igdb", return_value=True), patch.object(refresh, "ratings", return_value={}), \
+             patch("builtins.print"), self.assertRaises(ValueError):
+            refresh.update_ratings(data)
+        self.assertEqual(data, fixture())
+
+    def test_store_portrait_and_official_backup(self):
+        data = fixture()
+        url = "https://assets.thegameawards.com/2027/11/new.jpg"
+        art = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/456/library_600x900.jpg"
+        rows = [("Upcoming", "game", False, url)]
+        affected = refresh.import_year(data, 2027, rows)
+        with patch.object(refresh, "store_releases", return_value={"upcoming": {2027: [art]}}):
+            refresh.update_games(data, affected, rows, {}, lambda u: "portrait" if u == art else "wide")
+        self.assertEqual(data["records"][-1][1], 2027)
+        self.assertEqual(data["updates"]["Upcoming"], art)
+        self.assertEqual(data["fallbacks"]["Upcoming"], url)
+
     def test_announcements_then_results(self):
         data = fixture()
         names = refresh.import_year(data, 2027, entries())
-        refresh.update_games(data, names, entries(), {"New": (2027, 3, "co123")})
+        with patch.object(refresh, "store_releases", return_value={}):
+            refresh.update_games(data, names, entries(), {"New": (2027, 3, "co123")})
         self.assertEqual(data["records"][1], ["New", 2027, "2", [
             [2027, [], ["game", "acting:Actor A", "acting:Actor B"]]]])
         self.assertEqual(data["votes"], {"Earlier II": 20, "New": 3})
@@ -119,16 +139,17 @@ class RefreshTests(unittest.TestCase):
         card = {"name": "New", "year": 2027}
         for status in ("broken", "bars", "wide"):
             choices = [status, "wide", "portrait"]
-            self.assertEqual(posters.replacement(card, choices, {}, lambda url: url), "portrait")
-        self.assertIsNone(posters.replacement(card, ["offline", "portrait"], {}, lambda url: url))
-        self.assertEqual(posters.replacement(card, ["broken", "wide"], {"New": (2027, 0, "")}, lambda url: url), "wide")
+            self.assertEqual(posters.replacement(card, choices, lambda url: url), "portrait")
+        self.assertIsNone(posters.replacement(card, ["offline", "portrait"], lambda url: url))
+        self.assertEqual(posters.replacement(card, ["broken", "wide"], lambda url: url), "wide")
 
     def test_new_nominee_with_no_catalog_id_uses_verified_art(self):
         data = fixture()
         url = "https://assets.thegameawards.com/2027/11/new.jpg"
         rows = [("Upcoming", "game", False, url)]
         affected = refresh.import_year(data, 2027, rows)
-        refresh.update_games(data, affected, rows, {}, lambda _: "portrait")
+        with patch.object(refresh, "store_releases", return_value={}):
+            refresh.update_games(data, affected, rows, {}, lambda _: "portrait")
         self.assertEqual(data["updates"], {"Upcoming": url})
         self.assertEqual(data["records"][-1][1:3], [0, ""])
 

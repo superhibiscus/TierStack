@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 
 from PIL import Image, ImageStat
 
-from metadata import fetch, rating, require
+from metadata import fetch, require
 
 
 def igdb_url(code):
@@ -58,7 +58,7 @@ def check(url):
     return "broken"
 
 
-def replacement(game, candidates, metadata, probe=check):
+def replacement(game, candidates, probe=check):
     """Promote only a working portrait, or any working image if the original is gone."""
     first = probe(candidates[0]) if candidates else "broken"
     if first in ("portrait", "offline") or (game.get("frame") and first != "broken"):
@@ -70,19 +70,10 @@ def replacement(game, candidates, metadata, probe=check):
             return url
         if status in ("wide", "bars") and not other:
             other = url
-    if first != "broken":
-        return
-    info = metadata.get(game["name"])
-    if info is None and game["year"]:
-        info = rating((game["name"], game["year"]))
-    if info and info[2] and info[0] == game["year"]:
-        url = igdb_url(info[2])
-        if probe(url) == "portrait":
-            return url
-    return other
+    return other if first == "broken" else None
 
 
-def audit(data, report):
+def audit(data):
     updates = data["updates"]
     cards = data["games"] + data["posters"]
     urls = {item["urls"][0] for item in cards if item["urls"]}
@@ -93,10 +84,8 @@ def audit(data, report):
     print(f"Covers: {len(cards)} cards, {len(urls)} unique sources, "
           f"{offline} temporarily unavailable, {results.count('broken')} missing or corrupt")
     require(offline + results.count("broken") < len(urls) * 0.1, "Mass cover outage, keeping snapshot")
-    metadata = report.result()
-
     def repair(card):
-        return replacement(card, card["urls"], metadata)
+        return replacement(card, card["urls"])
 
     repaired = unresolved = 0
     with ThreadPoolExecutor(5) as pool:
