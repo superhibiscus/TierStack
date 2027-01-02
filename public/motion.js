@@ -271,8 +271,8 @@ function watchGameScroll(body){
 
 // Keep native vertical scrolling, pinch zoom and interactions with the rating controls.
 let gameSwipe
-function swipeStep(dx,dy){
- return Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.5?(dx<0?1:-1):0
+function swipeStep(dx,dy,threshold=48){
+ return Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.5?(dx<0?1:-1):0
 }
 modal.addEventListener('pointerdown',e=>{
  gameSwipe=null
@@ -280,6 +280,12 @@ modal.addEventListener('pointerdown',e=>{
     e.target.closest('button,a,input,label,summary,.family,.similar'))return
  gameSwipe={pointer:e.pointerId,x:e.clientX,y:e.clientY,game:dialogGame}
 })
+// Stop a horizontal fling from consuming the next tap. Only pointerup changes games.
+modal.addEventListener('touchmove',e=>{
+ if(!gameSwipe||!e.cancelable||e.touches.length!==1)return
+ const touch=e.touches[0]
+ if(swipeStep(touch.clientX-gameSwipe.x,touch.clientY-gameSwipe.y,8))e.preventDefault()
+},{passive:false})
 modal.addEventListener('pointercancel',()=>{gameSwipe=null})
 modal.addEventListener('pointerup',e=>{
  const start=gameSwipe
