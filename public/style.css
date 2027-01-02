@@ -258,7 +258,7 @@ body:not(.archivePage) .awardLink{
  50%{transform:translate(var(--sway),calc(50svh + 33px)) rotate(90deg)}
  to{opacity:0;transform:translate(0,100svh) rotate(180deg)}
 }
-/* Keep the isolated blend group opaque while the sky fades between themes. */
+/* Keep the animated sky behind the home content. */
 #home{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(100px,13.2vh,152px) 20px clamp(24px,4.7vh,65px);gap:clamp(32px,6.6vh,100px);position:relative;isolation:isolate;overflow:hidden;background:var(--bg)}
 body:not(.editing) .top{position:absolute;inset:0 0 auto}
 .space{position:absolute;inset:0;z-index:-1;background:#000;pointer-events:none;overflow:hidden}
@@ -275,10 +275,10 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
 [data-theme=light] .space{filter:invert(1);opacity:.69}
 .intro{text-align:center;margin:auto;display:flex;align-items:center;flex-direction:column;width:100%}
 .heroArt{position:relative;width:clamp(222px,min(27vw,34svh),370px);margin:0 auto clamp(20px,3vh,36px);pointer-events:none}
-/* Switch inversion and blend mode together so the black matte stays invisible. */
-.controller{mix-blend-mode:screen;animation:reveal .8s var(--ease)}
-.controller img{display:block;width:100%;height:auto;transform:rotate(-5deg);animation:float 3.8s ease-in-out 1}
-[data-theme=light] .controller{mix-blend-mode:multiply;filter:invert(1)}
+/* The monochrome asset is a mask. Its black background is never painted. */
+.controller{color:#fff;animation:reveal .8s var(--ease);transition:color .23s}
+.controller svg{width:100%;height:auto;transform:rotate(-5deg);animation:float 3.8s ease-in-out 1}
+[data-theme=light] .controller{color:#000}
 .sample{
  --angle:-14deg;position:absolute;display:grid;place-items:center;
  width:23%;aspect-ratio:1;border-radius:28%;border:1px solid var(--rim);font-size:clamp(1.25rem,min(2.05vw,3.2svh),2.25rem);
@@ -878,9 +878,15 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 }
 @media(max-width:515px){
  .tools button{padding:0 8px}
- .tools:has([data-action=share]) .fileTools{flex:none}
+ /* WebKit can size a flex group from its icons and ignore the buttons' flex-basis. */
+ .tools:has([data-action=share]) .fileTools{display:grid;grid-template-columns:repeat(2,44px);flex:none}
  .tools button:is([data-action=export],[data-action=save]){gap:0;flex:0 0 44px}
  .tools button:is([data-action=export],[data-action=save]) span{display:none}
+ .tools [data-action=export][aria-busy=true]::after{
+  content:"";width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;
+  border-radius:50%;animation:pngProgress .8s linear infinite
+ }
+ @keyframes pngProgress{to{transform:rotate(1turn)}}
  .tools:has([data-action=share]){flex-wrap:wrap}
  .tools:not(:has([data-action=share])) button[data-action=save]{flex:auto;gap:6px}
  .tools:not(:has([data-action=share])) button[data-action=save] span{display:inline}

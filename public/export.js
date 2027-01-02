@@ -24,7 +24,9 @@ async function artwork(g){
 async function exportPNG(b,button){
  const snapshot=structuredClone(b)
  const levels=shelfIds(snapshot),scaleSize=ranks(snapshot).length,light=isLight(),original=button.innerHTML
- button.disabled=true;button.textContent='Готовим PNG…'
+ button.disabled=true
+ button.setAttribute('aria-busy','true')
+ button.innerHTML='<span>Готовим PNG…</span>'
  try{
   const columns=10,cell=222,row=323,width=202,heightCover=303
   const rows=levels.map(rank=>snapshot.items.filter(i=>i.rank===rank).map(entry))
@@ -116,5 +118,5 @@ async function exportPNG(b,button){
   a.href=URL.createObjectURL(blob);a.download=snapshot.title+'.png';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);toast('PNG готов')
  }catch(err){toast(err.message.startsWith('Список')?err.message:'Не удалось создать PNG. Повтори попытку.')}
- finally{button.innerHTML=original;button.disabled=false}
+ finally{button.innerHTML=original;button.removeAttribute('aria-busy');button.disabled=false}
 }

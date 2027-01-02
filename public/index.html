@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-vtxkzHB1Clpkwjdrp7X2dbVvKZxir2ZVywfrQqvJniM=' 'sha256-agj9M2oQ4GIku48IGvE87wBryl73MFlD9pUS0ZsuVO0=' 'sha256-iG9hzYXf/ZYpFO/09jkARy/VztC8WiiXYCcMFZIY9Rs=' 'sha256-qlpqHY7svxYr6J7VabbHVWjaHrTiLS9ARJ1+zc+qEEM='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' https://shared.akamai.steamstatic.com https://store-images.s-microsoft.com https://store.playstation.com https://image.api.playstation.com https://upload.wikimedia.org https://thumb.wikimedia.org https://images.igdb.com https://img.itch.zone https://assets.thegameawards.com; connect-src 'self' https://displaycatalog.mp.microsoft.com https://store.playstation.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-vtxkzHB1Clpkwjdrp7X2dbVvKZxir2ZVywfrQqvJniM=' 'sha256-agj9M2oQ4GIku48IGvE87wBryl73MFlD9pUS0ZsuVO0=' 'sha256-iG9hzYXf/ZYpFO/09jkARy/VztC8WiiXYCcMFZIY9Rs=' 'sha256-UDVyLAMN1SEsJ8AUScXcahLQEP/CbLIA4fDsBzZp0Bg='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' https://shared.akamai.steamstatic.com https://store-images.s-microsoft.com https://store.playstation.com https://image.api.playstation.com https://upload.wikimedia.org https://thumb.wikimedia.org https://images.igdb.com https://img.itch.zone https://assets.thegameawards.com; connect-src 'self' https://displaycatalog.mp.microsoft.com https://store.playstation.com">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#030304">
@@ -199,7 +199,7 @@
           await Promise.allSettled([
             document.fonts.load('700 1em Unbounded','Твои игры'),
             document.fonts.load('500 1em Onest','Создать'),
-            ...[...document.querySelectorAll('.brand img,.controller img')].map(img=>img.decode())
+            ...[...document.querySelectorAll('.brand img,.controller image')].map(img=>img.decode?.())
           ])
         }finally{release()}
       },{once:true})
@@ -286,7 +286,14 @@
     <div class="snow" aria-hidden="true"></div>
     <section class="intro">
       <div class="heroArt" aria-hidden="true">
-        <div class="controller"><img src="pad.webp" width="860" height="573" loading="lazy" decoding="async" fetchpriority="high" alt=""></div>
+        <div class="controller">
+          <svg viewBox="0 0 860 573" focusable="false">
+            <mask id="controllerMask" maskUnits="userSpaceOnUse" x="0" y="0" width="860" height="573">
+              <image href="pad.webp" width="860" height="573" loading="lazy" decoding="async" fetchpriority="high"/>
+            </mask>
+            <rect width="860" height="573" fill="currentColor" mask="url(#controllerMask)"/>
+          </svg>
+        </div>
         <span class="sample rankSample">S</span><span class="sample pointsSample">10</span>
       </div>
       <h1>Твои игры.<br><span>Твой тир-лист.</span></h1>

@@ -6,7 +6,7 @@ const read=p=>file(root+p,'utf8')
 const embed=(p,type='image/webp')=>'data:'+type+';base64,'+file(root+p,'base64')
 const page=read('index.html').replace(/<link rel="preload"[^>]+>/g,'')
  .replaceAll('href="about.html','href="https://tierstack.onrender.com/about.html')
- .replace(/(?:logo|favicon)\.svg/g,name=>embed(name,'image/svg+xml')).replace('src="pad.webp"','src="'+embed('pad.webp')+'"')
+ .replace(/(?:logo|favicon)\.svg/g,name=>embed(name,'image/svg+xml')).replace('href="pad.webp"','href="'+embed('pad.webp')+'"')
 const styles=read('style.css').replace(/fonts\/[\w-]+\.woff2/g,name=>embed(name,'font/woff2')).replace('url(wave.svg)','url('+embed('wave.svg','image/svg+xml')+')')
 const games=JSON.parse(read('catalog.js').slice('const catalog = '.length).trim().slice(0,-1))
 for(const game of games){
