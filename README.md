@@ -47,6 +47,8 @@
 <details>
 <summary>Источники и лицензии</summary>
 
+[О проекте, конфиденциальности и правах](https://tierstack.onrender.com/about.html) · [Авторы изображений из Wikimedia Commons](https://tierstack.onrender.com/about.html#commons) · [Обращения правообладателей](https://tierstack.onrender.com/about.html#rights)
+
 Дополнительные обложки взяты из [IGDB](https://www.igdb.com/), архива [The Game Awards](https://thegameawards.com/) и со страниц разработчиков на itch.io, включая [From Light](https://faffinabout.itch.io/from-light).
 
 Источники данных и изображений — Steam Store, SteamSpy, PlayStation Store, Microsoft Store, [Metacritic](https://www.metacritic.com/) и Wikipedia. Дополнительные источники оценок — [Steam Games Dataset](https://huggingface.co/datasets/FronkonGames/steam-games-dataset), [Top Video Games 1995–2021](https://www.kaggle.com/datasets/deepcontractor/top-video-games-19952021-metacritic) и [Top PC Games](https://www.kaggle.com/datasets/alyahmedts13/top-pc-games-metacritic-vs-steam-popularity).

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030304">
+  <meta name="description" content="Откуда TierStack получает сведения об играх, что хранится в браузере, как устроены ссылки и куда обратиться правообладателю.">
+  <title>О проекте и правах · TierStack</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="about.css">
+  <script src="about.js"></script>
+</head>
+<body class="about" id="top">
+  <a class="skip button" href="#content">Перейти к содержимому</a>
+  <header class="aboutHeader">
+    <a class="brand" href="./" aria-label="TierStack, главная"><img alt="" src="logo.svg" width="36" height="36">TierStack</a>
+    <div>
+      <a class="button glass homeLink" href="./">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>На главную
+      </a>
+      <button class="circle glass" id="aboutTheme" aria-label="Сменить тему" hidden>
+        <svg class="dayIcon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg>
+        <svg class="nightIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.7 14.2A9.1 9.1 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="content" tabindex="-1">
+    <header class="aboutIntro">
+      <div>
+        <h1>О проекте</h1>
+        <p>TierStack — независимый сервис для игровых тир-листов. Здесь можно расставить игры по полкам и поделиться своим рейтингом без регистрации.</p>
+        <time datetime="2027-01-02">Обновлено 2 января 2027 года</time>
+      </div>
+      <div class="layers" aria-hidden="true"><i></i><i></i><i></i></div>
+    </header>
+
+    <div class="guide">
+      <div class="contentsDock">
+        <nav class="contents glass" aria-label="Разделы страницы">
+          <a href="#sources">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Источники
+          </a>
+          <a href="#privacy">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.5 5.4v5.2c0 5.3 3.1 8.6 8.5 11.4 5.4-2.8 8.5-6.1 8.5-11.4V5.4L12 2Zm-3.5 9.6 2.4 2.4 4.9-5"/></svg><span>Конфиденциальность</span><span class="short">Твои данные</span>
+          </a>
+          <a href="#licenses">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-7-7Zm0 0v7h7M8 13h8m-8 4h5"/></svg><span>Права и лицензии</span><span class="short">Лицензии</span>
+          </a>
+          <a href="#rights">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9l-5.8 3V7A3 3 0 0 1 6 4ZM8 9h8m-8 5h5"/></svg><span>Правообладателям</span><span class="short">Обращения</span>
+          </a>
+        </nav>
+      </div>
+      <div class="reading">
+        <section id="sources" tabindex="-1" aria-labelledby="sourcesTitle">
+          <h2 id="sourcesTitle">Источники данных</h2>
+          <dl class="sourceList">
+            <div>
+              <dt>Каталог игр</dt>
+              <dd><a href="https://store.steampowered.com/">Steam</a>, <a href="https://store.playstation.com/">PlayStation Store</a> и <a href="https://www.xbox.com/games/">Microsoft Store (Xbox)</a> дают сведения о названиях, платформах, датах выхода и жанрах. В каталоге также есть данные <a href="https://steamspy.com/">SteamSpy</a>. Информация может различаться по региону и изданию.</dd>
+            </div>
+            <div>
+              <dt>Оценки</dt>
+              <dd><a href="https://www.metacritic.com/game/">Metacritic</a> публикует оценки критиков (Metascore) и игроков. Для карточек мы берём их из Steam и <a href="#datasets">наборов данных</a>. Балл относится к указанной платформе и может меняться. На твою оценку он не влияет.</dd>
+            </div>
+            <div>
+              <dt>Награды</dt>
+              <dd>Номинанты и победители — по материалам <a href="https://thegameawards.com/rewind">The Game Awards</a> и <a href="https://en.wikipedia.org/wiki/The_Game_Awards">Википедии</a>. В архиве собраны игровые категории. До объявления итогов видны только номинанты.</dd>
+            </div>
+            <div>
+              <dt>Подборки</dt>
+              <dd>В разделе «Популярные» показываем до 18 номинантов, вышедших в год церемонии и набравших больше всего оценок игроков на <a href="https://www.igdb.com/">IGDB</a>. Игру года показываем отдельно. Для «Сюжетных хитов» выбираем игры с одиночным режимом и сюжетными метками из <a href="https://store.steampowered.com/charts/topsellers/global">недельного чарта Steam по выручке</a>.</dd>
+            </div>
+            <div>
+              <dt>Обложки</dt>
+              <dd>Используем изображения из магазинов, IGDB, The Game Awards, <a href="https://www.wikipedia.org/">Википедии</a>, <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> и со страниц разработчиков на itch.io, включая <a href="https://faffinabout.itch.io/from-light">From Light</a>. Для файлов из Commons указаны <a href="#commons">авторы и лицензии</a>.</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section id="privacy" tabindex="-1" aria-labelledby="privacyTitle">
+          <h2 id="privacyTitle">Конфиденциальность</h2>
+          <h3>Что остаётся в браузере</h3>
+          <p>Тир-листы, оценки, подписи полок и настройки сохраняются на этом устройстве в хранилище браузера (localStorage). У них нет заданного срока хранения. Статистика рассчитывается здесь же. Недельную подборку браузер хранит в течение сеанса вкладки (sessionStorage).</p>
+          <p>У TierStack нет аккаунтов и серверной базы личных списков. В другом браузере твои списки автоматически не появятся. Открыть их может любой, у кого есть доступ к этому профилю браузера.</p>
+          <h3>Что увидит получатель ссылки</h3>
+          <p>Кнопка «Поделиться» записывает снимок списка в часть адреса после знака #. В него входят название, шкала, включённые подписи и игры на полках, в том числе «Прохожу» и «Дропнул». Игры из раздела «Без оценки» в ссылку не входят.</p>
+          <p class="notice"><strong>Ссылку может открыть и переслать любой, кто её получил.</strong> Она не зашифрована. Получатель может сохранить копию. Изменение или удаление оригинала не обновит и не отзовёт уже отправленную ссылку.</p>
+          <h3>Какие данные уходят в сеть</h3>
+          <p>Сайт размещён на <a href="https://render.com/privacy">Render</a>. При открытии страницы хостинг может обрабатывать IP-адрес, время, адрес запроса и сведения о браузере для доставки сайта и защиты сервиса. Браузер не отправляет часть после # в HTTP-запросе страницы.</p>
+          <p>Для поиска и уточнения карточек TierStack передаёт текст запроса или идентификаторы игр в Steam через Render, а также напрямую в PlayStation Store и Microsoft Store. При загрузке изображений внешние серверы могут получать IP-адрес, данные браузера и адрес запрошенного файла. Личные оценки магазинам не передаются.</p>
+          <p>Сроки хранения технических данных зависят от правил соответствующих сервисов. Подробнее — в политиках <a href="https://store.steampowered.com/privacy_agreement/">Valve</a>, <a href="https://www.playstation.com/legal/privacy-policy/">PlayStation</a> и <a href="https://privacy.microsoft.com/privacystatement">Microsoft</a>.</p>
+          <h3>Как сохранить или удалить данные</h3>
+          <p>В «Моих тир-листах» можно экспортировать список целиком, включая игры без оценки. Файл сохраняется на твоём устройстве. При импорте браузер читает его и создаёт отдельный список.</p>
+          <p>Чтобы удалить один список, нажми значок корзины рядом с ним. Чтобы удалить все списки и настройки, очисти данные сайта в браузере. Нужные списки сначала экспортируй. Серверной копии для восстановления нет. Скачанные файлы и копии у других людей удаляются отдельно.</p>
+        </section>
+
+        <section id="licenses" tabindex="-1" aria-labelledby="licensesTitle">
+          <h2 id="licensesTitle">Права и лицензии</h2>
+          <p>TierStack не представляет игровые платформы, издателей, Metacritic или организаторов The Game Awards. Упоминание сервиса, игры или премии не означает партнёрства или одобрения с их стороны.</p>
+          <p>Права на обложки, описания, логотипы и товарные знаки принадлежат их правообладателям. Экспорт картинки или списка не передаёт эти права. Перед повторной публикацией проверь условия конкретного материала, в том числе <a href="https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia">условия использования изображений Wikimedia</a>.</p>
+          <details id="commons">
+            <summary>Авторы изображений из Wikimedia Commons <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <p>Ссылки на названиях игр ведут к исходным файлам. Для показа в карточках мы меняем размер изображения и иногда кадрируем его. К таким версиям применяется та же лицензия, что и к оригиналу.</p>
+            <h3><a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ru">CC BY-SA 4.0</a></h3>
+            <ul>
+              <li><a href="https://commons.wikimedia.org/wiki/File:1979_Revolution_game_logo.png">1979 Revolution: Black Friday</a> — iNK Stories</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Rocket_League_coverart.jpg">Rocket League</a> — Psyonix Studios</li>
+            </ul>
+            <h3><a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ru">CC BY-SA 3.0</a></h3>
+            <ul>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Cibele_video_game_logo.png">Cibele</a> — Star Maid Games</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Her_Story_store_art.jpg">Her Story</a> — Sam Barlow</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Jobsim_capsule_big_full.png">Job Simulator</a> — Owlchemy Labs</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Orwell_video_game_header_B_capsule.png">Orwell</a> — Osmotic Studios</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Severed_video_game_logo.png">Severed</a> — Drinkbox Studios</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Tooth_and_Tail_logo.png">Tooth and Tail</a> — Pocketwatch Games</li>
+            </ul>
+            <h3><a href="https://creativecommons.org/licenses/by/3.0/deed.ru">CC BY 3.0</a></h3>
+            <ul>
+              <li><a href="https://commons.wikimedia.org/wiki/File:PAC-MAN_256_key_art.png">PAC-MAN 256</a> — Bandai Namco Entertainment America</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:PUBG_Mobile_simple_logo_black.svg">PUBG Mobile</a> — PUBG MOBILE</li>
+            </ul>
+            <h3>Значки и логотипы</h3>
+            <p>На страницах этих файлов стоит отметка Public domain. На товарные знаки могут распространяться отдельные ограничения.</p>
+            <ul>
+              <li><a href="https://commons.wikimedia.org/wiki/File:2XKO_game_logo.svg">2XKO</a>, <a href="https://commons.wikimedia.org/wiki/File:League_of_Legends_2019_vector.svg">League of Legends</a>, <a href="https://commons.wikimedia.org/wiki/File:League_of_Legends_Wild_Rift_logo.svg">Wild Rift</a> и <a href="https://commons.wikimedia.org/wiki/File:Valorant_logo_-_pink_color_version.svg">Valorant</a> — Riot Games</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Call_of_Duty_Mobile_2023_logo.svg">Call of Duty: Mobile</a> — Call of Duty</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Old_Man%27s_Journey_video_game_logo_2017.png">Old Man’s Journey</a> — Broken Rules</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Pokemon_TCG_Pocket_logo.png">Pokémon TCG Pocket</a> — The Pokémon Company</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Super_Mario_Run_logo.svg">Super Mario Run</a> — Nintendo</li>
+              <li><a href="https://commons.wikimedia.org/wiki/File:Threes%21_app_icon.png">Threes!</a> — Sirvo</li>
+            </ul>
+          </details>
+          <h3>Материалы Steam</h3>
+          <p>Steam и логотип Steam — товарные знаки Valve Corporation. Данные Steam предоставляются «как есть». Valve, издатели, разработчики и их поставщики не гарантируют точность, доступность или пригодность данных для конкретной цели. В пределах, допускаемых законом, они не отвечают за убытки, связанные с использованием этих данных и Steam Web API. См. <a href="https://steamcommunity.com/dev/apiterms">условия Steam Web API</a>, разделы 7 и 8.</p>
+          <h3 id="datasets" tabindex="-1">Дополнительные источники оценок</h3>
+          <ul>
+            <li><a href="https://huggingface.co/datasets/FronkonGames/steam-games-dataset">Steam Games Dataset</a> от FronkonGames</li>
+            <li><a href="https://www.kaggle.com/datasets/deepcontractor/top-video-games-19952021-metacritic">Top Video Games 1995–2021</a> от Deep Contractor</li>
+            <li><a href="https://www.kaggle.com/datasets/alyahmedts13/top-pc-games-metacritic-vs-steam-popularity">Top PC Games</a> от alyahmedts13</li>
+          </ul>
+          <h3>Код, шрифты и значки</h3>
+          <ul>
+            <li>Коды игр для сопоставления изданий — <a href="https://github.com/andshrew/PlayStation-Titles">PlayStation Titles</a>, © 2022 andshrew. <a href="playstation-titles-license.txt">Лицензия MIT</a>.</li>
+            <li>Шрифты <a href="fonts/unbounded-OFL.txt">Unbounded</a> и <a href="fonts/OFL.txt">Onest</a> распространяются по лицензии SIL Open Font License 1.1.</li>
+            <li>Значки платформ — <a href="https://simpleicons.org/">Simple Icons</a>. Права на товарные знаки сохраняются за их владельцами.</li>
+          </ul>
+        </section>
+
+        <section id="rights" tabindex="-1" aria-labelledby="rightsTitle">
+          <h2 id="rightsTitle">Правообладателям</h2>
+          <p>Если материал затрагивает твои права, в карточке есть ошибка или возник вопрос об обработке данных, обратись к автору TierStack через GitHub Issues. Для отправки понадобится аккаунт GitHub.</p>
+          <ol>
+            <li>Укажи раздел сайта. Если вопрос об игре, добавь её название и укажи, где размещён материал.</li>
+            <li>Опиши проблему. Если речь о правах, добавь общедоступную ссылку на оригинал или страницу правообладателя.</li>
+            <li>Уточни, какое действие требуется, например исправить сведения, указать автора или убрать изображение.</li>
+          </ol>
+          <p>Ответы появятся в том же обсуждении. При отправке обращения действует <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">политика конфиденциальности GitHub</a>.</p>
+          <div class="contact">
+            <p><strong>Обращения на GitHub публичны.</strong> Не публикуй персональные данные, документы, пароли и ссылки на личные тир-листы. Если нужны конфиденциальные сведения, сначала попроси приватный способ связи.</p>
+            <a class="button primary" href="https://github.com/superhibiscus/TierStack/issues/new" target="_blank" rel="noopener noreferrer">Создать обращение <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg><span class="sr">на GitHub в новой вкладке</span></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="aboutFoot">
+    <a href="https://github.com/superhibiscus">TierStack · @superhibiscus</a>
+    <a href="#top">Наверх <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a>
+  </footer>
+</body>
+</html>

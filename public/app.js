@@ -94,6 +94,12 @@ function updateTheme(change=false){
  theme.setAttribute('aria-label',label)
  $('meta[name=theme-color]').content=isLight()?'#ffffff':'#000000'
 }
+// Back navigation can restore an editor cached before a theme change on the about page.
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return
+ try{document.documentElement.dataset.theme=localStorage.getItem('ts:theme')==='light'?'light':'dark'}catch{return}
+ updateTheme()
+})
 // Use the January year so a December opt-out lasts through the same holiday.
 function winterSeason(date){
  const month=date.getMonth(),day=date.getDate()
