@@ -1349,6 +1349,36 @@ test('Окно поиска учитывает клавиатуру, смеще�
  assert.deepEqual(searchBounds(844,{height:470,offsetTop:0},{y:0,height:0}),{height:470,inset:374})
  `)
 })
+test('При открытии клавиатуры поле остаётся в видимой области, а при закрытии формы отступы сбрасываются',()=>{
+ editorTest(`
+ const css=new Map(),events=new Map(),scrolled=[]
+ const navigator={}
+ modal.open=true
+ modal.style={setProperty:(k,v)=>css.set(k,v),removeProperty:k=>css.delete(k)}
+ modal.querySelector=()=>({scrollIntoView:options=>scrolled.push(options.block)})
+ document.documentElement.clientHeight=852
+ const viewport=window.visualViewport={
+   height:382,offsetTop:54,scale:1,
+   addEventListener:(type,fn)=>events.set(type,fn),
+   removeEventListener:(type,fn)=>{if(events.get(type)===fn)events.delete(type)}
+ }
+ watchViewport(fitForm,true)
+ assert.equal(css.get('--offset'),'54px')
+ assert.equal(css.get('--keyboard'),'416px')
+ assert.deepEqual(scrolled,['nearest'])
+ viewport.offsetTop=72
+ events.get('scroll')()
+ assert.equal(css.get('--keyboard'),'398px')
+ viewport.scale=1.5
+ events.get('resize')()
+ assert.equal(css.size,0)
+ viewport.scale=1
+ events.get('resize')()
+ watchViewport(fitForm,false)
+ assert.equal(events.size,0)
+ assert.equal(css.size,0)
+ `)
+})
 test('Клавиатура, импорт и добавление игр',()=>{
  const html=file('public/index.html','utf8')
  assert.match(html,/data-action="skip"/)

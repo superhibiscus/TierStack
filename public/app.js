@@ -210,9 +210,11 @@ function popup(kind,title,html){
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
  $('#modalTitle').focus({preventScroll:true})
+ watchViewport(fitForm,['rename','captions','custom'].includes(kind))
 }
 function closeModal(){
  if(!modal.open)return
+ watchViewport(fitForm,false)
  gameScrollObserver?.disconnect()
  gameScrollObserver=null
  if(modalState==='captions')finishCaptionEdit()
@@ -353,7 +355,7 @@ menuToggle.addEventListener('click',()=>toggleFlyout(menuToggle,siteNav))
 siteNav.addEventListener('click',event=>{
  if(event.target.closest('a,.my'))closeFlyout(true)
 })
-matchMedia('(max-width:760px)').addEventListener?.('change',({matches})=>{
+phone.addEventListener?.('change',({matches})=>{
  if(!matches){
    closeFlyout()
    siteNav.inert=false
@@ -563,6 +565,30 @@ function searchBounds(height,view,keyboard){
  const edge=Math.floor(Math.min(height,visibleBottom,keyboardTop))
  return {height:Math.max(0,edge-Math.ceil(top)),inset:height-edge}
 }
+function watchViewport(handler,enabled){
+ const listen=enabled?'addEventListener':'removeEventListener'
+ window[listen]('resize',handler)
+ window.visualViewport?.[listen]('resize',handler)
+ window.visualViewport?.[listen]('scroll',handler)
+ navigator.virtualKeyboard?.[listen]('geometrychange',handler)
+ if(enabled)handler()
+ else if(handler===fitForm)resetFormBounds()
+}
+function resetFormBounds(){
+ modal.style.removeProperty('--offset')
+ modal.style.removeProperty('--keyboard')
+}
+// Safari can pan the visual viewport as well as shrink it when focusing a field.
+function fitForm(){
+ const view=window.visualViewport
+ if(!modal.open||!phone.matches||view?.scale>1.01)return resetFormBounds()
+ const layout=document.documentElement.clientHeight
+ const {height,inset}=searchBounds(layout,view,navigator.virtualKeyboard?.boundingRect)
+ modal.style.setProperty('--offset',layout-height-inset+'px')
+ modal.style.setProperty('--keyboard',inset+'px')
+ const input=modal.querySelector('input:focus')
+ if(input&&height<layout)input.scrollIntoView({block:'nearest',behavior:'instant'})
+}
 function fitSearch(){
  const sheet=$('#searchSheet')
  if(!sheet?.open)return
@@ -582,25 +608,18 @@ function openSearch(){
  if(sheet.open||modal.open)return
  hideToast()
  updateSearchTray()
- window.addEventListener('resize',fitSearch)
- window.visualViewport?.addEventListener('resize',fitSearch)
- window.visualViewport?.addEventListener('scroll',fitSearch)
- navigator.virtualKeyboard?.addEventListener('geometrychange',fitSearch)
  input.autofocus=true
  sheet.showModal()
  input.focus({preventScroll:true})
  input.select()
- fitSearch()
+ watchViewport(fitSearch,true)
  if(!$('#results').children.length)search()
  scheduleChart()
 }
 function collapseSearch(){
  const sheet=$('#searchSheet')
  if(!sheet?.open)return
- window.removeEventListener('resize',fitSearch)
- window.visualViewport?.removeEventListener('resize',fitSearch)
- window.visualViewport?.removeEventListener('scroll',fitSearch)
- navigator.virtualKeyboard?.removeEventListener('geometrychange',fitSearch)
+ watchViewport(fitSearch,false)
  sheet.close()
  $('#gameSearch').autofocus=false
  scheduleChart()

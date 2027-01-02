@@ -33,6 +33,7 @@
  --font:'Onest',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
  --display:'Unbounded',var(--font);
  -webkit-tap-highlight-color:transparent;accent-color:var(--fg);
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;
  font: 400 1rem/1.5 var(--font);color:var(--fg);background:var(--bg);letter-spacing:-.01em;
 }
 :root[data-theme=light]{
@@ -141,13 +142,13 @@ body:not(.archivePage) .awardLink{
  opacity:1;visibility:visible;pointer-events:auto;transform:none;
  transition:opacity .16s,transform .23s var(--pop-ease)
 }
-@media(width>760px){
+@media(width>760px) and (pointer:fine), (width>760px) and (height>520px), (width>980px){
  .top nav{
   position:static;visibility:visible;pointer-events:auto;opacity:1;transform:none;transition:none;
   padding:0;overflow:visible;border:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none
  }
 }
-@media(max-width:760px){
+@media(max-width:760px), (pointer:coarse) and (max-width:980px) and (max-height:520px){
  html:has(#menuToggle[aria-expanded=true]){overflow:hidden}
  .top:has(#menuToggle[aria-expanded=true]){z-index:42}
  .top::before{
@@ -177,7 +178,8 @@ body:not(.archivePage) .awardLink{
   .top #siteNav .glass:hover{background-color:var(--active)}
  }
  .top #siteNav svg{width:20px;height:20px}
- .top .circle span{display:block}
+ .top #siteNav .glass span{display:block}
+ .top #siteNav .aboutLink{display:flex}
  #siteNav #winterToggle{position:relative;padding-right:54px;color:var(--fg);background-color:transparent}
  #winterToggle::before,#winterToggle::after{
   content:"";position:absolute;right:12px;top:calc(50% - 10px);border-radius:20px;
@@ -203,13 +205,13 @@ body:not(.archivePage) .awardLink{
 [data-theme=light] #winterToggle[aria-pressed=true]{color:#865511;background-color:#f6bf612b}
 #winterToggle[aria-pressed=false]{color:var(--grey)}
 @media(width>760px) and (max-width:1150px){
- .top:has(#winterToggle:not([hidden])) .my span{display:none}
- .top:has(#winterToggle:not([hidden])) .my{width:44px;padding:0}
+ .top:has(:where(#winterToggle:not([hidden]))) .my span{display:none}
+ .top:has(:where(#winterToggle:not([hidden]))) .my{width:44px;padding:0}
  .winter .garland{width:clamp(316px,calc(100vw - 590px),525px)}
 }
 @media(width>760px) and (max-width:900px){
- .top:has(#winterToggle:not([hidden])) .awardLink span{display:none}
- .top:has(#winterToggle:not([hidden])) .awardLink{width:44px;padding:0}
+ .top:has(:where(#winterToggle:not([hidden]))) .awardLink span{display:none}
+ .top:has(:where(#winterToggle:not([hidden]))) .awardLink{width:44px;padding:0}
  .winter .garland{width:min(49vw,430px)}
 }
 @media(max-width:760px){
@@ -332,7 +334,6 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
  }
 }
 @media(max-width:760px){
- .aboutLink{display:flex}
  .homeFoot{display:block;padding:0}
  .homeFoot a,.homeFoot small{display:none}
 }
@@ -366,6 +367,12 @@ body:not(.editing) .top{position:absolute;inset:0 0 auto}
  .heroArt{width:134px;margin-bottom:8px}
  .intro h1{font-size:2.6rem}
  .intro p{margin:12px 0 16px}
+}
+@media(max-width:490px) and (max-height:590px){
+ #home{padding-top:76px;gap:16px}
+ .heroArt{width:min(45vw,27svh);margin-bottom:10px}
+ .intro p{margin:10px 0 16px}
+ .ctas{gap:8px}
 }
 
 /* One clock for the three plates, the contact highlights and the page reveal. */
@@ -471,6 +478,14 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(16px);-webkit-backdrop-fi
 .dialogBody{overflow-wrap:anywhere}
 .dialogBody .sub{line-height:1.5}
 dialog{overscroll-behavior:contain}
+/* Keep top-layer controls clear of the camera and home indicator in both orientations. */
+dialog:where(#modal){
+ --above:max(env(safe-area-inset-top),var(--offset,0px));
+ --below:max(env(safe-area-inset-bottom),var(--keyboard,0px));
+ --room:calc(min(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom),100dvh - var(--above) - var(--below)));
+ inset-block:var(--above) var(--below);
+ max-height:min(90svh,var(--room) - 16px);scroll-padding-block:8px
+}
 dialog .error:not(:empty){font-size:.95rem;margin-bottom:16px}
 h2{font-size:1.75rem;line-height:1.16;letter-spacing:-.05em;font-weight:625;padding-right:40px;overflow-wrap:anywhere}
 h3{font-size:1.04rem;letter-spacing:-.027em;font-weight:580}
@@ -532,7 +547,7 @@ h3{font-size:1.04rem;letter-spacing:-.027em;font-weight:580}
  width:100%;margin:-5px 0 5px;padding:0 6px 0 33px;border-radius:10px;
  justify-content:space-between;color:var(--grey);font-size:.875rem;font-weight:450
 }
-.captionsDialog{max-height:calc(100dvh - 32px);overflow-y:auto}
+.captionsDialog{max-height:calc(var(--room) - 24px);overflow-y:auto}
 .captionsDialog .dialogBody{max-height:inherit;display:flex;flex-direction:column;padding:26px}
 .captionsDialog #modalTitle{font-size:clamp(1.19rem,5vw,1.58rem);padding-right:46px}
 .captionHint{font-size:.88rem;line-height:1.45;color:var(--grey);margin:14px 0 18px;text-wrap:pretty}
@@ -912,7 +927,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 /* Game details */
 .gameDialog{
  --gutter:32px;--paper:#121215;--hero:236px;--gap:36px;--height:800px;
- --limit:min(var(--height),100svh - var(--gap));--footer:0px;
+ --limit:min(var(--height),var(--room) - var(--gap));--footer:0px;
  width:min(704px,calc(100% - 24px));height:var(--limit);max-height:none;overflow:visible;
  background:linear-gradient(var(--paper) var(--hero),transparent 90%),color-mix(in srgb,var(--paper) 86%,transparent);
  box-shadow:0 28px 98px #0006,0 6px 24px #0002,inset 0 1px var(--glint)
@@ -966,7 +981,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .gameNav .gameArrow:not(:disabled):hover{background-color:var(--paper);transform:scale(1.04)}
  .gameNav .gameArrow:active:not(:disabled){transform:scale(.97)}
 }
-@media(min-width:880px){
+@media(min-width:880px) and (pointer:fine), (min-width:880px) and (height>520px), (width>980px){
  .gameArrow:disabled{display:none}
  .gameNav:not([hidden])+.dialogBody .aboutGame{padding-top:72px}
  .gameNav:not([hidden])+.dialogBody .gameBar span{padding-left:calc(var(--gutter) + 145px)}
@@ -1209,7 +1224,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .gameDialog .removeGame:hover{color:var(--bad);background-color:color-mix(in srgb,var(--bad) 8%,transparent)}
  .clearRating:hover{color:var(--fg)}
 }
-@media(max-width:879px){
+@media(max-width:879px), (pointer:coarse) and (max-width:980px) and (max-height:520px){
  .gameDialog:has(.gameNav:not([hidden])){--footer:68px}
  .gameDialog:has(.sharedRating){--height:528px}
  .gameNav:not([hidden])+.dialogBody{border-bottom-left-radius:0;border-bottom-right-radius:0}
@@ -1234,7 +1249,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .gamePosition{border:0;box-shadow:none;background:none;font-size:.95rem;gap:8px;padding:0}
  .gamePosition svg{width:17px;height:17px}
 }
-@media(max-width:879px) and (max-height:510px){
+@media(max-width:879px) and (max-height:510px), (pointer:coarse) and (max-width:980px) and (max-height:520px){
  .gameDialog:has(.gameNav:not([hidden])){--footer:58px}
  .gameNav .gameArrow{width:44px;height:44px}
 }
@@ -1640,7 +1655,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .awardFoot a:hover{color:var(--fg)}
 /* Archive dialogs share a fixed shell and one scroll area. */
 .awardDialog{
- --edge:28px;width:min(640px,calc(100% - 24px));height:min(664px,100svh - 48px);
+ --edge:28px;width:min(640px,calc(100% - 24px));height:min(664px,var(--room) - 48px);
  max-height:none;overflow:hidden
 }
 .awardDialog .dialogBody{padding:0;display:flex;flex-direction:column;height:100%}
@@ -1715,7 +1730,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 .awardHonors .otherEntries li{padding-block:7px;gap:10px;border:none;font-size:.9rem}
 .awardHonors .otherEntries .art{width:32px;border-radius:6px}
 @media(max-width:620px){
- .awardDialog{--edge:17px;border-radius:23px;height:min(690px,100svh - 28px)}
+ .awardDialog{--edge:17px;border-radius:23px;height:min(690px,var(--room) - 28px)}
  .awardDialog #dismiss{top:12px;right:12px}
  .awardIdentity{gap:14px;padding-block:20px}
  .awardIdentity>.art{width:60px;border-radius:9px}
@@ -1744,7 +1759,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .awardDialog #modalTitle{font-size:1.17rem}
 }
 @media(max-height:500px){
- .awardDialog{height:calc(100svh - 16px);border-radius:20px}
+ .awardDialog{height:calc(var(--room) - 16px);border-radius:20px}
  .awardDialog .dialogBody{display:block;overflow:auto;overscroll-behavior:contain}
  .awardIdentity{padding-block:12px}
  .awardIdentity>.art{width:48px}
@@ -1757,7 +1772,7 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .awardGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
  .awardGrid.categories{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:760px){
+@media(max-width:760px), (pointer:coarse) and (max-width:980px) and (max-height:520px){
  .archiveHead{margin-bottom:18px}
  .archiveHead h1{font-size:clamp(1.06rem,5.55vw,1.75rem)}
  .archiveBar{margin:18px 0 14px;gap:12px}
@@ -1814,8 +1829,8 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .editing .top{padding-top:max(18px,env(safe-area-inset-top))}
  #toast{bottom:max(5svh,env(safe-area-inset-bottom))}
  @media(max-width:980px){
-  body{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
-  .top{margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  body.editing,body.about{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  body:not(.editing) .top{margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
   #home{padding-bottom:max(24px,env(safe-area-inset-bottom))}
  }
 }
@@ -1854,12 +1869,37 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 }
 
 @media(pointer:coarse) and (max-width:980px) and (max-height:520px){
- .editing{--editor-gutter:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
  .searchFab{min-height:44px;bottom:max(8px,env(safe-area-inset-bottom))}
+}
+@media(pointer:coarse) and (max-width:980px) and (max-height:520px) and (orientation:landscape){
+ .top,.editing .top{padding:8px 14px}
+ .winter .garland{width:min(46vw,390px)}
+ .top #siteNav{max-height:calc(100dvh - 60px - env(safe-area-inset-bottom))}
+ .top #siteNav .glass{min-height:44px}
+ #editor,.archivePage #editor{padding-top:10px}
+ .toolbar{gap:8px;margin-bottom:10px}
+ #yearPanel{max-height:calc(100dvh - 136px - env(safe-area-inset-bottom))}
+ #home{padding:66px calc(14px + env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));gap:12px}
+ .intro{display:grid;grid-template-columns:41% 1fr;justify-items:center;column-gap:12px}
+ .heroArt{grid-row:1/4;width:55%;margin:0}
+ .sample{font-size:clamp(.85rem,2.1vw,1.15rem)}
+ .intro h1{font-size:clamp(1.9rem,4.7vw,2.85rem)}
+ .intro p{font-size:.92rem;margin:10px 0 16px}
+ .ctas{gap:8px;flex-wrap:wrap}
+ .ctas button{min-height:44px;padding:0 12px;font-size:.88rem;gap:6px}
+ .homeFoot,#editor:not([hidden])+.editorFoot{display:none}
+ @media(min-width:730px){
+  .toolbar{flex-direction:row;align-items:center}
+  .tools{width:auto}
+ }
+}
+@media(pointer:coarse) and (max-width:760px) and (max-height:355px) and (orientation:landscape){
+ .intro p{display:none}
+ .ctas{margin-top:12px}
 }
 /* The same search field and results live in the sidebar on larger screens. */
 #searchSheet{
- --foot:max(14px,env(safe-area-inset-bottom));
+ --foot:max(14px,env(safe-area-inset-bottom) - var(--keyboard,0px));
  position:fixed;inset:auto 0 calc(var(--keyboard,0px) + var(--foot));margin:0 auto;
  width:min(540px,100% - 16px);height:clamp(490px,76dvh,650px);
  max-height:calc(min(100dvh,var(--view,100dvh)) - var(--foot) - max(10px,env(safe-area-inset-top)));
@@ -1947,6 +1987,13 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  #searchSheet .hint{display:none}
  #searchSheet .result{padding-block:3px}
 }
+@container (height < 120px){
+ #searchSheet .search{min-height:44px;margin-bottom:0}
+ #searchSheet .bar{height:44px}
+ #searchSheet .matches{mask-image:none;padding-bottom:0}
+ #searchSheet .result .art{width:24px}
+ #searchSheet .result small{display:none}
+}
 #importError:empty{display:none}
 /* A board's genre summary sits below the search and staging area. */
 .statsPanel,.statsDetails{
@@ -2021,9 +2068,9 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
 /* Keep the title and close button in place while scrolling long genre lists. */
 .statsDialog{
  --inset-x:clamp(16px,5.6vw,30px);--edge:clamp(12px,3.8vw,20px);
- --outer:22px;--top:max(var(--outer),(100svh - var(--statsHeight,100svh))/2);
+ --outer:22px;--top:max(var(--outer),(var(--room) - var(--statsHeight,var(--room)))/2);
  width:min(530px,calc(100% - 24px));margin-block-start:var(--top);
- max-height:calc(100svh - var(--top) - var(--outer));overflow:hidden
+ max-height:calc(var(--room) - var(--top) - var(--outer));overflow:hidden
 }
 .statsDialog .dialogBody{
  display:grid;container-type:inline-size;grid-template-columns:1fr auto;grid-template-rows:auto minmax(0,1fr);
