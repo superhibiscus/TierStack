@@ -879,6 +879,18 @@ function gameAwards(g,open=false,selectedYear){
 
 // Verified replacements and new releases. Refreshed by scripts/refresh.py.
 const coverUpdates={
+ "16900": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/16900/portrait.png",
+ "1729740": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1729740/library_600x900.jpg",
+ "239030": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/239030/portrait.png",
+ "287700": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1v85.jpg",
+ "311210": "https://images.igdb.com/igdb/image/upload/t_cover_big/co20yw.jpg",
+ "332950": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/332950/portrait.png",
+ "35700": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/35700/portrait.png",
+ "427290": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/427290/portrait.png",
+ "568220": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/568220/portrait.png",
+ "704850": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/704850/portrait.png",
+ "732690": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/732690/portrait.png",
+ "780290": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/780290/portrait.png"
 }
 const coverFallbacks={
  "1113560": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1113560/header.jpg",
