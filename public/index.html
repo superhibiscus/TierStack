@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-vtxkzHB1Clpkwjdrp7X2dbVvKZxir2ZVywfrQqvJniM=' 'sha256-agj9M2oQ4GIku48IGvE87wBryl73MFlD9pUS0ZsuVO0=' 'sha256-iG9hzYXf/ZYpFO/09jkARy/VztC8WiiXYCcMFZIY9Rs=' 'sha256-UDVyLAMN1SEsJ8AUScXcahLQEP/CbLIA4fDsBzZp0Bg='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' https://shared.akamai.steamstatic.com https://store-images.s-microsoft.com https://store.playstation.com https://image.api.playstation.com https://upload.wikimedia.org https://thumb.wikimedia.org https://images.igdb.com https://img.itch.zone https://assets.thegameawards.com; connect-src 'self' https://displaycatalog.mp.microsoft.com https://store.playstation.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-vtxkzHB1Clpkwjdrp7X2dbVvKZxir2ZVywfrQqvJniM=' 'sha256-46Rl05EQJDskU5fwYzCFBnwWKPUm0PJPxlrqsNPXDqI=' 'sha256-iG9hzYXf/ZYpFO/09jkARy/VztC8WiiXYCcMFZIY9Rs=' 'sha256-UDVyLAMN1SEsJ8AUScXcahLQEP/CbLIA4fDsBzZp0Bg='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' https://shared.akamai.steamstatic.com https://store-images.s-microsoft.com https://store.playstation.com https://image.api.playstation.com https://upload.wikimedia.org https://thumb.wikimedia.org https://images.igdb.com https://img.itch.zone https://assets.thegameawards.com; connect-src 'self' https://displaycatalog.mp.microsoft.com https://store.playstation.com">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#030304">
@@ -19,6 +19,21 @@
       const boardLinkRoute=/^#\/(?:[\w-]{14}$|s[12]\.)/.test(location.hash)
       const files=archive?['catalog.js','awards.js','archive.js']:
         boardLinkRoute?['catalog.js','steam.js','links.js','awards.js']:['pad.webp']
+      // On refresh, let the browser find the first covers while the catalog is still loading.
+      // Treat session hints as untrusted. Only explicit image paths can join this preload list.
+      if(/^#\/[\w-]{14}$/.test(location.hash)){
+        try{
+          const hints=JSON.parse(sessionStorage.getItem('ts:coverHints'))
+          if(hints?.route===location.hash&&Array.isArray(hints.paths)){
+            for(const path of hints.paths.slice(0,10)){
+              if(typeof path!=='string'||path.length>240)continue
+              if(/^covers\/[\w-]+\.webp$/.test(path)||
+                /^https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_cover_big\/co[a-z0-9]+\.jpg$/.test(path)||
+                /^https:\/\/shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d{1,10}\/(?:[\da-f]{40}\/)?[\w-]+\.(?:jpg|png|webp)$/.test(path))files.push(path)
+            }
+          }
+        }catch{} // Private browsing may disable storage.
+      }
       for(const href of files){
         const link=document.createElement('link')
         link.rel='preload'

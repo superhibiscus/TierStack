@@ -485,9 +485,9 @@ function renderEditor(){
     </aside>`}
   </div>`
  drawBoard()
- // Promote just the first visible covers. All other rows retain native lazy loading.
- for(const img of $$('.shelves .card img').slice(0,6)){
-   if(img.getBoundingClientRect().top>=innerHeight)break
+ // Start the first shelf even when the mobile tray and statistics push it below the fold.
+ // Keep the remaining (potentially 1000) covers on the browser's lazy loading path.
+ for(const img of $$('.shelves .card img').slice(0,phone.matches?6:10)){
    img.fetchPriority='high'
    img.loading='eager'
  }
@@ -533,6 +533,15 @@ function arrangeEditor(){
  }
  scheduleChart()
 }
+// One small hint for this tab, not a second copy of the user's collection.
+window.addEventListener('pagehide',()=>{
+ if(offlineFile||!board||board.readonly||board.diskError||location.hash!=='#/'+board.id)return
+ try{
+   const first=[...$$('.tray .card img:not([hidden])').slice(0,4),...$$('.shelves .card img:not([hidden])').slice(0,10)]
+   const paths=first.filter(img=>img.naturalWidth).slice(0,10).map(img=>img.getAttribute('src'))
+   sessionStorage.setItem('ts:coverHints',JSON.stringify({route:location.hash,paths}))
+ }catch{} // A hint must never interfere with saving or navigation.
+})
 phone.addEventListener?.('change',arrangeEditor)
 function refreshMetadata(changed){
  drawBoard()
@@ -549,7 +558,20 @@ function refreshMetadata(changed){
  const yearFocused=selectedYear===document.activeElement
  awards?.remove()
  modal.querySelector('.desc')?.remove()
- header.outerHTML=description(dialogGame,title,awards?.open,Number(selectedYear?.value))
+ const markup=document.createElement('template')
+ markup.innerHTML=description(dialogGame,title,awards?.open,Number(selectedYear?.value))
+ const next=markup.content.querySelector('.aboutGame')
+ const banner=header.querySelector('.gameBanner'),replacement=next.querySelector('.gameBanner')
+ if((banner&&replacement)||(header.querySelector('.art')&&next.querySelector('.art'))){
+   // Asynchronous store details often change only the text. Leave the painted hero mounted.
+   if(banner){
+     const src=replacement.getAttribute('src')
+     if(banner.getAttribute('src')!==src)banner.src=src
+   }else syncPoster(header.querySelector('.art'),next.querySelector('.art'))
+   header.querySelector('.gameHeading').replaceWith(next.querySelector('.gameHeading'))
+   next.remove()
+   header.after(markup.content)
+ }else header.replaceWith(markup.content)
  if(awardFocus)modal.querySelector(yearFocused?'.gameAwards input:checked':'.gameAwards summary')?.focus({preventScroll:true})
  if(focused)$('#modalTitle').focus({preventScroll:true})
  if(!board.readonly)$('.related').innerHTML=relatedGroups(dialogGame)
@@ -600,7 +622,18 @@ function updateSearchTray(){
  const tray=$('#searchTray'),games=board.items.filter(i=>!i.rank)
  tray.hidden=!games.length
  tray.querySelector('.trayTotal').textContent=games.length
- tray.querySelector('.trayPreview').innerHTML=games.slice(0,3).map(i=>art(entry(i))).join('')
+ const preview=tray.querySelector('.trayPreview')
+ const old=new Map([...preview.children].map(el=>[el.dataset.id,el]))
+ games.slice(0,3).forEach(({id},index)=>{
+   let poster=old.get(id)
+   if(!poster){
+     poster=copyPoster(locate(id))
+     poster.dataset.id=id
+   }
+   if(preview.children[index]!==poster)preview.insertBefore(poster,preview.children[index]||null)
+   old.delete(id)
+ })
+ for(const poster of old.values())poster.remove()
 }
 function openSearch(){
  const input=$('#gameSearch'),sheet=$('#searchSheet')
@@ -666,14 +699,26 @@ window.addEventListener('storage',event=>{
    $('.status').textContent='Список изменился в другой вкладке. Твои правки сохранятся отдельно.'
  }
 })
-function posterMarkup(title,[url,...rest],eager,frame){
+// Don't retry a broken primary on every copy of a poster. Only reuse a URL
+// that is still in this game's trusted source list, never a URL from a save.
+const workingPosters=new Map()
+function posterMarkup(title,sources,eager,frame){
+ const best=workingPosters.get(sources[0])
+ const [url,...rest]=best&&sources.includes(best)?[best,...sources.filter(s=>s!==best)]:sources
  const backup=rest.length?` data-fallback="${esc(rest.join(' '))}"`:''
  const framing=frame?` data-frame="${esc(frame)}"`:''
- const image=url?`<img alt="" draggable="false" width="160" height="240" decoding="async" loading="${eager?'eager':'lazy'}"${eager?' fetchpriority="high"':''} src="${esc(url)}"${framing}${backup}>`:''
+ const image=url?`<img alt="" draggable="false" width="160" height="240" loading="${eager?'eager':'lazy'}"${eager?' fetchpriority="high"':''} src="${esc(url)}"${framing}${backup}>`:''
  return `<span class="art" aria-hidden="true"><span>${esc(title)}</span>${image}</span>`
 }
 function art(g,full=false){
  return posterMarkup(g.name,offlineFile&&g.local?[coverURL(g)]:coverSources(g),full)
+}
+function copyPoster(card){
+ const copy=card.querySelector('.art').cloneNode(true)
+ copy.querySelector('img[hidden]')?.remove()
+ const img=copy.querySelector('img')
+ if(img)img.loading='eager'
+ return copy
 }
 // Fill the card with portrait art, including IGDB's 3:4 and older PS box covers.
 // Only square and landscape art needs a separate background (also used in PNG).
@@ -681,9 +726,20 @@ const wideCover=img=>img.naturalWidth>=img.naturalHeight*.9
 document.addEventListener('load',e=>{
  const img=e.target
  if(img.tagName!=='IMG'||!img.matches('.art > img'))return
- img.classList.add('loaded')
- if(!wideCover(img)||['level','meaning','quasar','liff'].includes(img.dataset.frame))return
+ if(img.dataset.original){
+   if(workingPosters.size>=128)workingPosters.delete(workingPosters.keys().next().value)
+   workingPosters.set(img.dataset.original,img.getAttribute('src'))
+ }
+ if(img.hidden){
+   img.previousElementSibling.remove()
+   img.hidden=false
+ }
  const layer=img.previousElementSibling
+ if(!wideCover(img)||['level','meaning','quasar','liff'].includes(img.dataset.frame)){
+   layer.classList.remove('artBackdrop')
+   layer.style.removeProperty('background-image')
+   return
+ }
  layer.style.backgroundImage='url("'+img.currentSrc+'")'
  layer.classList.add('artBackdrop')
 },true)
@@ -697,15 +753,41 @@ document.addEventListener('error',e=>{
  if(!img.closest('.art'))return
  if(!img.dataset.fallback)return img.remove()
  const [next,...rest]=img.dataset.fallback.split(' ')
+ img.dataset.original??=img.getAttribute('src')
  delete img.dataset.frame
  img.dataset.fallback=rest.join(' ')
  img.src=next
 },true)
-function card(item){
+function card(item,eager=false){
  const g=entry(item)
  const caption=item.rank===null?`<span class="caption">${esc(g.name)}</span><small>${esc(g.year||'—')}</small>`:''
  const label=[g.name,g.year,item.rank?'Полка '+shelfTitle(item.rank):'Без оценки'].filter(Boolean).join(' · ')
- return `<button type="button" class="card" data-action="details" ${attr(g.id)} aria-label="${esc(label)}" title="${esc(label)}" draggable="false">${art(g)}${caption}</button>`
+ return `<button type="button" class="card" data-action="details" ${attr(g.id)} aria-label="${esc(label)}" title="${esc(label)}" draggable="false">${art(g,eager)}${caption}</button>`
+}
+// A change of rank or title doesn't invalidate the decoded image. If a store
+// really provides new artwork, keep the current cover until its successor loads.
+function syncPoster(poster,next){
+ const img=poster.querySelector('img'),candidate=next.querySelector('img')
+ poster.firstElementChild.textContent=next.firstElementChild.textContent
+ if(!candidate)return
+ if(!img)return poster.append(candidate)
+ const pending=poster.querySelector('img[hidden]')
+ const src=candidate.getAttribute('src')
+ if(pending?.getAttribute('src')===src)return
+ pending?.remove()
+ if(img.getAttribute('src')===src||img.dataset.original===src)return
+ if(!img.naturalWidth)return img.replaceWith(candidate)
+ candidate.hidden=true
+ candidate.loading='eager'
+ poster.append(candidate)
+}
+function updateCard(node,next){
+ node.title=next.title
+ node.setAttribute('aria-label',next.title)
+ syncPoster(node.firstElementChild,next.firstElementChild)
+ node.querySelector('.caption')?.remove()
+ node.querySelector('small')?.remove()
+ node.append(...next.querySelectorAll('.caption,small'))
 }
 function shelfMarkup(id,index,scaleSize){
  const status=statusMeta[id]
@@ -735,20 +817,16 @@ function drawBoard(departingId){
    if(!lane)continue
    const game=entry(item)
    let node=oldCards.get(item.id)
-   const stamp=JSON.stringify([item.rank,game.name,game.year,game.local?null:game.art||game.capsule])
+   const i=cursors.get(item.rank)||0
+   const stamp=JSON.stringify([item.rank,game.name,game.year,game.coverId,game.portrait,game.local?null:game.art||game.capsule])
    if(!node||node.dataset.stamp!==stamp){
      const markup=document.createElement('template')
-     markup.innerHTML=card(item)
+     markup.innerHTML=card(item,item.rank===null&&i<4)
      const next=markup.content.firstElementChild
-     next.dataset.stamp=stamp
-     if(node){
-       const focused=document.activeElement===node
-       node.replaceWith(next)
-       if(focused)next.focus({preventScroll:true})
-     }
-     node=next
+     if(node)updateCard(node,next)
+     else node=next
+     node.dataset.stamp=stamp
    }
-   const i=cursors.get(item.rank)||0
    if(lane.children[i]!==node)lane.insertBefore(node,lane.children[i]||null)
    cursors.set(item.rank,i+1)
    oldCards.delete(item.id)
@@ -909,7 +987,11 @@ function search(){
        const row=box.querySelector(`.result[data-id="${previous.id}"]`)
        if(row){
          row.dataset.id=game.id
-         row.innerHTML=resultContent(game,gameMeta(game))
+         const markup=document.createElement('template')
+         markup.innerHTML=art(game)
+         syncPoster(row.querySelector('.art'),markup.content.firstElementChild)
+         row.querySelector('b').textContent=game.name
+         row.querySelector('small').textContent=gameMeta(game)
          delete row.dataset.state
        }
        if(board.items.some(item=>item.id===previous.id))drawBoard()
@@ -1005,7 +1087,7 @@ function add(ids,source){
  }else if(tray){
    tray.scrollTop=0
    $('#searchMessage').textContent=fresh[0].name+' · Без оценки — '+count(board.items.filter(i=>!i.rank).length)
-   fly(fresh[0],rect)
+   fly(fresh[0],rect,source)
    shift?.()
  }
 }
@@ -1153,23 +1235,22 @@ function related(g){
 }
 function refreshRelated(){
  if(!dialogGame||board.readonly)return
- if($('#seriesBody')){
-   const games=series(dialogGame)
-   const existing=new Set(board.items.map(catalogId))
-   const has=g=>existing.has(g.id)
-   const checked=new Set($$('.family :checked').map(i=>i.value))
-   const position=$('.family')?.scrollTop||0
-   const focused=$('#seriesBody').contains(document.activeElement)?document.activeElement:null
-   $('#seriesBody').innerHTML=`<div class="family">${games.map(g=>`<div><label class="tick"><input type="checkbox" aria-label="Выбрать ${esc(g.name)} ${g.year}" value="${g.id}" ${has(g)?'disabled':checked.has(g.id)?'checked':''}></label>${result(g)}</div>`).join('')}</div>
-   <div class="actions">${btn('selected','Добавить выбранные','','primary','disabled')}${btn('series','Добавить все','','glass',games.every(has)?'disabled':'')}</div>`
-   $('.family').scrollTop=position
-   refreshSelection()
-   if(focused){
-     const oldId=focused.dataset.id
-     const next=oldId?$('#seriesBody').querySelector(`[data-id="${oldId}"]`):$('#seriesBody [data-action=series]:not(:disabled)')
-     const target=next||$('#seriesBody').previousElementSibling
-     target?.focus({preventScroll:true})
+ const body=$('#seriesBody')
+ if(body){
+   if(!body.firstElementChild){
+     body.innerHTML=`<div class="family">${series(dialogGame).map(g=>`<div><label class="tick"><input type="checkbox" aria-label="Выбрать ${esc(g.name)} ${g.year}" value="${g.id}"></label>${result(g)}</div>`).join('')}</div>
+     <div class="actions">${btn('selected','Добавить выбранные','','primary','disabled')}${btn('series','Добавить все','','glass')}</div>`
    }
+   const existing=new Set(board.items.map(catalogId))
+   const focused=body.contains(document.activeElement)?document.activeElement:null
+   for(const input of body.querySelectorAll('.family input')){
+     input.disabled=existing.has(input.value)
+     if(input.disabled)input.checked=false
+   }
+   const all=body.querySelector('[data-action=series]')
+   all.disabled=!body.querySelector('.family input:enabled')
+   refreshSelection()
+   if(focused?.disabled)(all.disabled?body.previousElementSibling:all).focus({preventScroll:true})
  }
  updateRows()
 }
@@ -1232,7 +1313,7 @@ async function fetchScore(game){
 }
 function description(g,heading,awardsOpen=false,awardYear){
  const banner=bannerURL(g),date=g.date||g.year
- const image=banner?`<img class="gameBanner" style="--subject:${g.bannerFocus??50}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
+ const image=banner?`<img class="gameBanner" fetchpriority="high" style="--subject:${g.bannerFocus??50}%" src="${esc(banner)}" alt="" draggable="false">`:coverURL(g)?art(g,true):''
  const genre=g.genre?`<span class="genre">${esc(g.genre)}</span>`:''
  return `<header class="aboutGame">
   ${image}
@@ -1244,6 +1325,22 @@ function description(g,heading,awardsOpen=false,awardYear){
    </div>
   </div>
  </header>${typeof gameAwards==='function'?gameAwards(g,awardsOpen,awardYear):''}${gameText(g)}`
+}
+// Warm just the adjacent, locally hosted banners after a swipe settles.
+function warmBanners(g,{peers,position}){
+ if(offlineFile||peers.length<2||navigator.connection?.saveData)return
+ setTimeout(()=>{
+   if(dialogGame!==g||!modal.open)return
+   for(const item of [peers[position-1],peers[position+1]]){
+     if(!item)continue
+     const game=entry(item)
+     const src=game.local&&bannerURL(game)
+     if(!src)continue
+     const img=new Image()
+     img.fetchPriority='low'
+     img.src=src
+   }
+ },160)
 }
 function details(g,direction=0){
  dialogGame=g
@@ -1270,6 +1367,7 @@ function details(g,direction=0){
  }
  refreshRelated()
  fetchScore(g)
+ warmBanners(g,shelf)
  if(!offlineFile&&psId(g.id)&&!g.coverId&&!g.description)fetchPlayStationDescription(g)
 }
 async function fetchPlayStationDescription(g){

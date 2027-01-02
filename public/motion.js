@@ -15,12 +15,12 @@ function glide(copy,dest,target,duration){
  animate(dest,[{opacity:0},{opacity:0,offset:.65},{opacity:1,offset:.88},{opacity:1}],duration,'linear')
  flight.onfinish=flight.oncancel=()=>copy.remove()
 }
-function fly(g,rect){
+function fly(g,rect,source){
  const dest=locate(g.id)
  if(!dest||reduced.matches)return
  const target=dest.querySelector('.art').getBoundingClientRect()
  if(target.top<0||target.bottom>innerHeight){animate($('#unrated'),[{transform:'scale(1.18)'},{transform:'none'}],320);toast(g.name+' · Без оценки');return}
- const copy=dest.querySelector('.art').cloneNode(true)
+ const copy=copyPoster(source||dest)
  copy.classList.add('ghost')
  copy.style.width=rect.width+'px'
  copy.style.transform=`translate3d(${rect.x}px,${rect.y}px,0) rotate(-3deg) scale(1)`
@@ -73,7 +73,7 @@ editor.addEventListener('pointerdown',e=>{
 function beginDrag(){
  if(!drag||drag.ghost)return
  const d=drag
- d.ghost=d.card.querySelector('.art').cloneNode(true)
+ d.ghost=copyPoster(d.card)
  d.ghost.classList.add('ghost','held')
  d.badge=document.createElement('span')
  d.badge.className='dropBadge'

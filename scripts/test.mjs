@@ -616,6 +616,59 @@ test('На полках только обложка, в лотке назван�
  assert.match(card({id:'uabcdefghijk',rank:'A',name:'Без обложки'}),/Без обложки<\/span>/)
  `)
 })
+test('Оценка и название не сбрасывают картинку, новая обложка не скрывает старую до загрузки',()=>{
+ editorTest(`
+ const image=src=>({dataset:{},getAttribute:k=>k==='src'?src:null})
+ const loaded={...image('covers/620.webp'),naturalWidth:250}
+ let pending
+ const poster={
+   firstElementChild:{textContent:'Portal'},
+   querySelector:q=>q==='img'?loaded:pending,
+   append:img=>{pending=img}
+ }
+ const next=src=>({firstElementChild:{textContent:'Portal 2'},querySelector:()=>image(src)})
+ syncPoster(poster,next('covers/620.webp'))
+ assert.equal(poster.firstElementChild.textContent,'Portal 2')
+ assert.equal(pending,undefined)
+ syncPoster(poster,next('covers/other.webp'))
+ assert.equal(pending.hidden,true)
+ assert.equal(pending.loading,'eager')
+ assert.equal(poster.querySelector('img'),loaded)
+ const original=pending
+ syncPoster(poster,next('covers/other.webp'))
+ assert.equal(pending,original)
+ `)
+})
+test('Запасную обложку используем повторно только среди разрешённых источников этой игры',()=>{
+ editorTest(`
+ const main='covers/620.webp',alt=steamArt('620','portrait.png')
+ workingPosters.set(main,alt)
+ const first=urls=>posterMarkup('Portal 2',urls,false).match(/src="([^"]+)"/)[1]
+ assert.equal(first([main,alt]),alt)
+ assert.equal(first([main]),main)
+ assert.match(card({id:'620',rank:null},true),/loading="eager"/)
+ assert.match(card({id:'620',rank:'10'}),/loading="lazy"/)
+ `)
+})
+test('Предзагрузка ограничена первой десяткой обложек своего списка и проверяет адреса',()=>{
+ const html=file('public/index.html','utf8')
+ const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,js])=>js.includes('ts:coverHints'))[1]
+ const route='#/abcdefghijk123'
+ function hints(hash,paths){
+   const links=[]
+   const document={createElement:()=>({}),head:{append:link=>links.push(link)}}
+   const sessionStorage={getItem:()=>JSON.stringify({route,paths})}
+   runInNewContext(script,{document,sessionStorage,location:{hash,protocol:'https:'}})
+   return links.filter(l=>l.as==='image').map(l=>l.href)
+ }
+ const safe=['covers/620.webp','https://images.igdb.com/igdb/image/upload/t_cover_big/co123.jpg',
+   'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/portrait.png']
+ const invalid=['covers/../app.js','https://images.igdb.com.attacker.test/co123.jpg','data:image/png,1','//example.org/pixel','catalog.js',{},null]
+ assert.deepEqual(hints(route,[...invalid,...safe]),safe)
+ assert.equal(hints(route,Array(15).fill('covers/620.webp')).length,10)
+ assert.deepEqual(hints('#/11111111111111',safe),[])
+ assert.deepEqual(hints('#/s1.public',safe),[])
+})
 test('Фокус баннеров и выбор изображения для старой карточки Xbox',()=>{
  const games=client().catalog
  for(const game of games){
