@@ -1245,7 +1245,7 @@ function details(g,direction=0){
    updateGameNav(shelf)
    if(!document.activeElement.matches('.gameArrow:enabled,#dismiss'))$('#modalTitle').focus({preventScroll:true})
    // Keep the rating controls still when paging through a shelf.
-   for(const part of sheet.querySelectorAll('.aboutGame,.desc')){
+   for(const part of sheet.querySelectorAll('.aboutGame,.gameAwards,.desc')){
      animate(part,[{opacity:.55,transform:`translateX(${direction*14}px)`},{opacity:1,transform:'none'}],280)
    }
  }

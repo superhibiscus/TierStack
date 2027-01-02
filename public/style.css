@@ -1046,6 +1046,14 @@ aside{position:sticky;top:15px;min-width:0;max-height:calc(100svh - 30px);overfl
  .gameAwards summary:hover{background-color:var(--active)}
 }
 .gameAwards[open] summary{border-radius:17px 17px 0 0;box-shadow:0 1px var(--line)}
+/* Keep native disclosure and keyboard handling, including on older browsers. */
+@media(prefers-reduced-motion:no-preference){
+ .gameAwards::details-content{
+  display:grid;grid-template-rows:minmax(0,0fr);overflow:clip;
+  transition:grid-template-rows .26s var(--ease),content-visibility .26s allow-discrete
+ }
+ .gameAwards[open]::details-content{grid-template-rows:minmax(0,1fr)}
+}
 .gameAwards summary strong{font-size:.98rem;font-weight:625;letter-spacing:-.02em}
 .gameAwards .winnerCup{filter:drop-shadow(0 3px 6px #f4a73922)}
 .gameAwards summary>svg:last-child{color:var(--grey);transition:transform .26s var(--ease)}
